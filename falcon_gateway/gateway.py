@@ -16,9 +16,9 @@ from struct import pack
 
 import requests
 
-from . import __version__
+from . import __version__, merged
 from .outbox import Outbox, drain
-from .ui import POOL_PRESETS, dashboard, save
+from .ui import POOL_PRESETS, XBT_MERGED, dashboard, save
 from .wire import Channel, check
 from .work import (
     CHECKPOINTS,
@@ -96,13 +96,20 @@ class VarDiff:
                 self.exp = max(self.floor, self.exp - 1)
             self.start, self.work = now, 0
         self.jobs = {i: j for i, j in self.jobs.items() if i in active}
+        if getattr(job, "aux", None):
+            ceiling = ((1 << 224) // (job.aux.target + 1)).bit_length() - 1
+            self.exp = min(self.exp, max(self.floor, ceiling))
         variant = job.with_exponent(self.exp)
         self.jobs[job.index] = variant
         return variant
 
 
+def merged_enabled(coin, pool):
+    return (coin == "xbtc" or (coin == "xbt" and pool.get("pool_port") == XBT_MERGED["pool_port"])) and reports_enabled(coin, pool)
+
+
 def reports_enabled(coin, pool):
-    preset = POOL_PRESETS.get(coin)
+    preset = XBT_MERGED if coin == "xbt" and pool.get("pool_port") == XBT_MERGED["pool_port"] else POOL_PRESETS.get(coin)
     if not preset or any(pool.get(k) != preset[k] for k in ("pool_port", "pool_pubkey")):
         return False
     host = pool.get("pool_host")
@@ -124,6 +131,10 @@ class Gateway:
         self.blake = PROFILES[self.coin] == "BLAKE2b"
         self.miner_tag = config["mining"].get("miner_tag", "FalconLink")
         check(re.fullmatch(r"[ -~]{0,32}", self.miner_tag))
+        self.aux_wallet = config["mining"].get("esf_address", "")
+        self.aux_link = None
+        if self.aux_wallet:
+            check(merged_enabled(self.coin, config["falconlink"]))
         self.wallet = config["mining"]["pool_address"]
         self.workers = {}
         self.subscribers = set()
@@ -261,21 +272,30 @@ class Gateway:
             check(not self.recovery or len(ticket) >= 64)
             index = (self.index + 1) % 255
             args = (template, self.settings, allocation, index)
-            job = Job(*args, ticket=ticket) if self.blake else ClassicJob(*args, self.coin)
-            # Check the assembled template without broadcasting or doing any mining.
-            _, header = job.proof(
-                bytes(12),
-                bytes(8) if self.blake else struct.pack("<I", template["curtime"]),
-                bytes(8 if self.blake else 4),
-            )
-            verdict = await self.call(
-                "getblocktemplate",
-                {
-                    "mode": "proposal",
-                    "rules": rules(self.coin),
-                    "data": job.block(header).hex(),
-                },
-            )
+            aux = self.aux_link.current() if self.aux_link else None
+            if aux and (template["version"] & 256 or aux.target >= (1 << (224 - self.settings[3]))):
+                aux = None  # Never advertise an ESF target easier than the miner threshold.
+            # An incompatible local node must not take primary mining down.
+            for candidate in ((aux, None) if aux else (None,)):
+                job = Job(*args, ticket=ticket, aux=candidate) if self.blake else ClassicJob(*args, self.coin)
+                # Check the assembled template without broadcasting or doing any mining.
+                _, header = job.proof(
+                    bytes(12),
+                    bytes(8) if self.blake else struct.pack("<I", template["curtime"]),
+                    bytes(8 if self.blake else 4),
+                )
+                verdict = await self.call(
+                    "getblocktemplate",
+                    {
+                        "mode": "proposal",
+                        "rules": rules(self.coin),
+                        "data": job.block(header).hex(),
+                    },
+                )
+                if verdict is None:
+                    break
+                if candidate:
+                    logger.warning("Merged proposal refused; retrying primary only")
             check(verdict is None)
             self.index = index
             job.created = int(time.time())
@@ -341,7 +361,7 @@ class Gateway:
                         requests.post,
                         "https://pool.codefalcon.dev/stats/?page=falcon-report",
                         json={
-                            "coin": self.coin,
+                            "coin": "xbt-merged" if self.coin == "xbt" and self.aux_wallet else self.coin,
                             "clients": clients[i : i + 32],
                             "miner_tag": self.miner_tag,
                         },
@@ -403,6 +423,8 @@ class Gateway:
                     except Exception as exc:
                         logger.error("Winning share persistence failed (%s); submitting live", type(exc).__name__)
                 asyncio.create_task(self.broadcast(job, header, extra))
+            if self.aux_link and job.aux:
+                self.aux_link.submit(job, header, user.partition(".")[2])
             await self.channel.send(packet)
             self.counters["submitted"] += 1
             try:
@@ -601,11 +623,16 @@ class Gateway:
             )
             self.new_payouts = asyncio.Event()
             async with asyncio.TaskGroup() as tasks:
+                if self.aux_wallet and self.native and "aux1" in motd.split()[2:]:
+                    endpoint = dict(POOL_PRESETS["esf"], pool_host=pool["pool_host"])
+                    self.aux_link = merged.Link(self, self.aux_wallet, endpoint)
+                    tasks.create_task(self.aux_link.run())
                 tasks.create_task(self.resolve_jobs())
                 tasks.create_task(self.telemetry())
                 tasks.create_task(self.templates())
                 tasks.create_task(self.read_pool())
         finally:
+            self.aux_link = None
             self.pool_config = None
             self.jobs.clear()
             for answer in self.pending.values():

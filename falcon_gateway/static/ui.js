@@ -20,8 +20,8 @@ document.addEventListener('click', async event=>{
  try{await navigator.clipboard.writeText(button.textContent);button.classList.add('copied');setTimeout(()=>button.classList.remove('copied'),1400)}
  catch{getSelection().selectAllChildren(button)}
 });
-function diagnostics(d){
  const n=v=>v==null?'—':v.toLocaleString('en-US',{maximumFractionDigits:4});
+function diagnostics(d){
  const rows=(id,pairs)=>el(id).replaceChildren(...pairs.flatMap(([key,value])=>[item('dt',key),item('dd',value??'—')]));
  const stat=key=>{const [count,diff]=d.share_stats[key];return n(count)+' · '+n(diff)+' diff'};
  el('ready').textContent=d.online?'● Ready':d.connected?'Connected':'Offline';
@@ -74,6 +74,9 @@ async function refresh(){
   el('linkstate').className=d.connected?'up':'';
   el('upstream').textContent=d.upstream;
   el('tag').textContent=d.tag||'—';
+  el('auxLabel').hidden=el('auxState').hidden=!d.merged;
+  el('auxState').textContent=d.aux_height?'#'+n(d.aux_height)+' · '+n(d.aux_accepted)+' accepted · '+n(d.aux_rejected)+' rejected':'ESF inactive · check address and connection';
+  el('auxState').className=d.aux_height?'up':'';
   el('secondary').textContent=d.miner_tag||'—';
   el('effective').textContent=d.difficulty?.toLocaleString()||'Waiting for work';
   el('floor').textContent='Requested: '+d.requested.toLocaleString()+' · Pool minimum: '+(d.minimum?.toLocaleString()||'—');
@@ -117,10 +120,26 @@ el('unlock-form').onsubmit=async e=>{
  await settings();
 };
 const names={xbt:'Bitcoin Knots',xbtc:'Bitcoin Knots Cash',esf:'ElevenSeventyFive'};
+function showAux(){
+ const enabled=fields.coin.value!=='esf'&&el('auxEnabled').checked;
+ el('auxOption').hidden=fields.coin.value==='esf';
+ el('auxWallet').hidden=fields.esf_address.disabled=!enabled;
+ fields.esf_address.required=enabled;
+}
+el('auxEnabled').onchange=()=>{
+ showAux();
+ if(fields.coin.value==='xbt'){
+  const preset=el('auxEnabled').checked?original.xbt_merged:original.presets.xbt;
+  for(const k of ['pool_port','pool_pubkey'])fields[k].value=preset[k];
+ }
+};
 function selectCoin(){
  const same=fields.coin.value===original.coin;
  const preset=original.presets[fields.coin.value];
  fields.wallet.value=same?original.wallet:'';
+ fields.esf_address.value=same?original.esf_address||'':'';
+ el('auxEnabled').checked=!!fields.esf_address.value;
+ showAux();
  for(const k of ['pool_host','pool_port','pool_pubkey'])fields[k].value=same?original[k]:preset?.[k]??'';
  form.querySelector('details').open=!same;
  el('hint').textContent=preset?'Use a synced '+fields.coin.value.toUpperCase()+' node. For a separate miner, enter the private LAN IP of this computer.':'Experimental profile. Requires a matching FalconLink server, key and port. Do not use a BLAKE2b endpoint.';

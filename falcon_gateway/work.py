@@ -111,7 +111,8 @@ def block_bytes(header, coinbase, transactions, witness):
 
 
 class Job:
-    def __init__(self, t, cfg, allocation, index, ticket=b""):
+    def __init__(self, t, cfg, allocation, index, ticket=b"", aux=None):
+        self.aux = aux
         fee, pool, label, self.exp = cfg
         self.index, self.t = index, t
         self.prev = bytes.fromhex(t["previousblockhash"])[::-1]
@@ -189,8 +190,9 @@ class Job:
             + bytes(2)
             + tag("Bitcoin block hash PoW XOR key", bytes(16))
         )
+        self.rhs = self.aux.commitments[self.exp] if self.aux else bytes(32)
         self.hook = tag(
-            "Merge-mining hook", tag("Bitcoin block header 1", payload) + bytes(64)
+            "Merge-mining hook", tag("Bitcoin block header 1", payload) + bytes(32) + self.rhs
         )
         self.hidden = (
             bytes(6) + tag("Bitcoin prevblock header, hashed", self.prev[::-1])[6:]
@@ -213,7 +215,7 @@ class Job:
             + pack("<H", len(self.txs) + 1)
             + bytes(18)
             + u32(self.t["height"])
-            + bytes(32)
+            + self.rhs
         )
         return int.from_bytes(result, "big"), header
 
@@ -277,6 +279,7 @@ class Job:
             + pack("<BBHH", 2, 1, len(self.b1), len(self.b2))
             + self.b1
             + self.b2
+            + (b"\x04" + self.rhs if self.aux else b"")
             + b"\xfe"
         )
 

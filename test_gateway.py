@@ -21,6 +21,43 @@ CONFIG = (b"\0\x14" + bytes(20), bytes(4), b"/pool.codefalcon.dev/", 14)
 
 
 class GatewayTests(unittest.IsolatedAsyncioTestCase):
+    def test_optional_merged_settings(self):
+        import json
+        from pathlib import Path
+        from falcon_gateway.ui import safe_config, updated
+        config = json.loads(Path("falcon_gateway/defaults.txt").read_text())
+        form = safe_config(config)
+        form.update(POOL_PRESETS["xbtc"], coin="xbtc", wallet="1BoatSLRHtKNngkdXEeobR76b53LETtpyT",
+                    rpcpassword="example", esf_address="MXL56V3SGKVq6ajPT17P5kP56R4PgXQdqJ")
+        self.assertEqual(Gateway(updated(config, form)).aux_wallet, form["esf_address"])
+        for bad in (dict(coin="xbt"), dict(esf_address=form["wallet"]), dict(pool_port=1234)):
+            with self.assertRaises(ValueError):
+                updated(config, {**form, **bad})
+        from falcon_gateway.ui import XBT_MERGED
+        with self.assertRaises(ValueError):
+            updated(config, {**form, **POOL_PRESETS["xbt"], "coin":"xbt"})
+        merged = updated(config, {**form, **XBT_MERGED, "coin":"xbt"})
+        self.assertEqual(Gateway(merged).aux_wallet, form["esf_address"])
+        form.pop("esf_address")
+        self.assertFalse(Gateway(updated(config, form)).aux_wallet)
+
+    def test_merged_job_is_bound_to_difficulty(self):
+        from falcon_gateway.merged import Auxiliary
+        from falcon_gateway.wire import u32
+        packet = bytes([102])+u32(55200)+(1 << 196).to_bytes(32, "big")+bytes([11])
+        packet += b"".join(bytes([i])*32 for i in range(11,53))
+        aux = Auxiliary.parse(packet)
+        with self.assertRaises(ValueError):
+            Auxiliary.parse(packet[:-1])
+        original = Job(TEMPLATE, CONFIG, (1, []), 1)
+        merged = Job(TEMPLATE, CONFIG, (1, []), 1, aux=aux)
+        for job in [merged, merged.with_exponent(15)]:
+            args = (bytes(12), bytes(8), bytes(8))
+            self.assertEqual(job.proof(*args)[1][-32:], aux.commitments[job.exp])
+            self.assertNotEqual(job.hook, original.hook)
+            self.assertTrue(job.share("test", *args, False).endswith(b"\x04"+job.rhs+b"\xfe"))
+        self.assertEqual(original.rhs, bytes(32))
+
     def test_pinned_lan_reports(self):
         for coin, preset in POOL_PRESETS.items():
             self.assertTrue(reports_enabled(coin, preset))

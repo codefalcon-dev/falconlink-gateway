@@ -28,7 +28,7 @@
 <dt>Password</dt><dd>x</dd></dl><div class=note id=lan></div><div class=note id=attempt></div></aside>
 <aside><div class=bar><h2><b>//</b> Pool link</h2><small id=linkstate></small></div>
 <dl><dt>Pool</dt><dd id=upstream></dd><dt>Coinbase tag</dt><dd id=tag></dd>
-<dt>Secondary / Miner Tag</dt><dd id=secondary></dd><dt>Initial / minimum</dt><dd id=effective></dd></dl><div class=note id=floor></div></aside>
+<dt>Secondary / Miner Tag</dt><dd id=secondary></dd><dt id=auxLabel hidden>ESF merged</dt><dd id=auxState hidden></dd><dt>Initial / minimum</dt><dd id=effective></dd></dl><div class=note id=floor></div></aside>
 </div>
 <aside><div class=bar><h2><b>//</b> Clients</h2><small id=diff></small></div>
 <div class=scroll><table><thead><tr><th>Worker</th><th>Hashrate · 10m</th><th>Difficulty</th><th>Agent</th><th>Client IP</th><th>Connected</th><th>Accepted</th><th>Rejected</th><th>Last share</th></tr></thead><tbody id=clients></tbody></table></div>
@@ -54,6 +54,8 @@
 <label class=wide>Payout address<input name=wallet required minlength=25 maxlength=100 placeholder="Your wallet address"></label>
 </fieldset>
 <fieldset><legend>02 / Your node</legend>
+<label id=auxOption class=wide hidden><input type=checkbox id=auxEnabled> Merge mine ESF</label>
+<label id=auxWallet class=wide hidden>ESF payout address<input name=esf_address minlength=25 maxlength=90 placeholder="esf1…"><span>Independent ESF rolling payouts · 1% fee. Primary mining continues if ESF is unavailable. XBT merged uses a separate payout window on port 28919.</span></label>
 <label class=wide>RPC URL<input name=rpcurl type=url required></label>
 <label>RPC user<input name=rpcuser required></label>
 <label>RPC password<input type=password name=rpcpassword autocomplete=new-password placeholder="Leave blank to keep"></label>
