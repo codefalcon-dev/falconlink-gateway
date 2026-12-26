@@ -1,0 +1,162 @@
+const el=id=>document.getElementById(id);
+const form=el('config'), dialog=el('dialog'), fields=form.elements;
+const amount=(n,coin)=>(n/1e8).toLocaleString('en-US',{maximumFractionDigits:8})+' '+coin;
+function hashrate(value){
+ const units=['H/s','kH/s','MH/s','GH/s','TH/s','PH/s','EH/s'];
+ let i=0;
+ while(value>=1000 && i<units.length-1){value/=1000;i++}
+ return value.toLocaleString('en-US',{maximumFractionDigits:2})+' '+units[i];
+}
+function item(tag,text){
+ const node=document.createElement(tag);node.textContent=text;return node;
+}
+function duration(since){
+ const s=Math.max(0,Math.floor(Date.now()/1000)-since);
+ return [Math.floor(s/3600),Math.floor(s/60)%60,s%60].map(n=>String(n).padStart(2,'0')).join(':');
+}
+for(let n=2048;n<=2**52;n*=2)el('difficulty').add(new Option(n.toLocaleString('en-US'),n));
+document.addEventListener('click', async event=>{
+ const button=event.target.closest('button.copy');if(!button)return;
+ try{await navigator.clipboard.writeText(button.textContent);button.classList.add('copied');setTimeout(()=>button.classList.remove('copied'),1400)}
+ catch{getSelection().selectAllChildren(button)}
+});
+function diagnostics(d){
+ const n=v=>v==null?'—':v.toLocaleString('en-US',{maximumFractionDigits:4});
+ const rows=(id,pairs)=>el(id).replaceChildren(...pairs.flatMap(([key,value])=>[item('dt',key),item('dd',value??'—')]));
+ const stat=key=>{const [count,diff]=d.share_stats[key];return n(count)+' · '+n(diff)+' diff'};
+ el('ready').textContent=d.online?'● Ready':d.connected?'Connected':'Offline';
+ el('ready').className=d.online?'up':'';
+ rows('clientStats',[['Local accepted',stat('local_ok')],['Local rejected',stat('local_bad')],
+  ['Pool accepted',stat('pool_ok')],['Pool rejected',stat('pool_bad')],['Unconfirmed',stat('unconfirmed')],
+  ['Pool minimum',n(d.minimum)],['Pool public key',d.public_key],['Process uptime',duration(Math.floor(Date.now()/1000)-d.uptime)]]);
+ const j=d.current_job;
+ el('jobNumber').textContent=j?'Job #'+d.job_id:'Waiting for work';
+ el('headerStats').closest('details').hidden=!j;
+ rows('jobStats',j?[['Height',n(d.height)],['Block value',amount(d.reward,d.coin)],['Difficulty',n(j.difficulty)],
+  ['Transactions',n(j.transactions)],['Transaction size',n(j.size)+' B'],['Weight',n(j.weight)],['SigOps',n(j.sigops)],
+  ['Verified',new Date(j.created*1000).toLocaleString()]]:[]);
+ rows('headerStats',j?[['Previous block',j.previous],['Target',j.target],['Witness',j.witness],['Version','0x'+j.version.toString(16)+' · '+j.version],
+  ['Bits',j.bits],['Time / min',j.time+' / '+(j.minimum??'—')],['Limits','Size '+n(j.limits[0])+' · Weight '+n(j.limits[1])+' · SigOps '+n(j.limits[2])]]:[]);
+}
+let initial=true;
+const restartDialog=el('restartDialog');
+el('restart').onclick=()=>restartDialog.showModal();
+el('restartCancel').onclick=()=>restartDialog.close();
+restartDialog.onclose=()=>{el('restartForm').reset();el('restartError').textContent=''};
+el('restartForm').onsubmit=async e=>{
+ e.preventDefault();
+ const submit=el('restartConfirm');
+ if(submit.disabled)return;
+ submit.disabled=true;
+ try{
+  const key=btoa(Array.from(new TextEncoder().encode(el('restartKey').value),n=>String.fromCharCode(n)).join(''));
+  const result=await fetch('/restart',{method:'POST',headers:{'Content-Type':'application/json','X-FalconLink':'settings','X-Settings-Key':key},body:JSON.stringify({confirm:true})});
+  if(result.status===401){el('restartLock').hidden=false;el('restartError').textContent='Enter the correct settings password.';return}
+  if(!result.ok||!(await result.json()).ok)throw new Error();
+  restartDialog.close();el('state').className='';el('state').textContent='Restarting';
+ }catch{el('restartError').textContent='Could not confirm restart. Check the gateway status.'}
+ finally{submit.disabled=false}
+};
+async function refresh(){
+ try{
+  const d=await (await fetch('/stats.json',{signal:AbortSignal.timeout(2500)})).json();
+  diagnostics(d);
+  el('restartLock').hidden=!d.locked;
+  el('restartKey').required=!!d.locked;
+  const local=d.miner_host.startsWith('127.');
+  el('scope').textContent=!d.listening?'Not listening':local?'Listening · Local only':'● Listening · LAN';
+  el('scope').className=d.listening&&!local?'up':'';
+  el('endpoint').textContent='stratum+tcp://'+d.miner_host+':'+d.miner_port;
+  el('username').textContent=(d.wallet||'YOUR_'+d.coin+'_ADDRESS')+'.worker01';
+  el('lan').textContent=!d.listening?(d.listener_error||'Waiting for node and settings.'):local?'Only this computer can connect. Set Gateway LAN IP in Settings for other miners.':'Use this address on your LAN. Remote miners need a route to this TCP port.';
+  el('attempt').textContent=d.miner_time?new Date(d.miner_time*1000).toLocaleTimeString()+' · '+d.miner_event:'No miner connections this session.';
+  el('linkstate').textContent=d.connected?'● Connected':'Not connected';
+  el('linkstate').className=d.connected?'up':'';
+  el('upstream').textContent=d.upstream;
+  el('tag').textContent=d.tag||'—';
+  el('secondary').textContent=d.miner_tag||'—';
+  el('effective').textContent=d.difficulty?.toLocaleString()||'Waiting for work';
+  el('floor').textContent='Requested: '+d.requested.toLocaleString()+' · Pool minimum: '+(d.minimum?.toLocaleString()||'—');
+  el('state').textContent=d.online?'Online':d.status;
+  el('state').className=d.online?'up':'';
+  for(const key of ['height','accepted','rejected'])el(key).textContent=d[key]?.toLocaleString()??'—';
+  el('rate').textContent=hashrate(d.hashrate);
+  el('count').textContent=d.clients.length;
+  el('diff').textContent=d.difficulty?'VarDiff · 10s target':'';
+  el('empty').hidden=!!d.clients.length;
+  el('clients').replaceChildren(...d.clients.map(c=>{
+   const row=document.createElement('tr');
+   for(const v of [c.worker||'Authorizing…',hashrate(c.hashrate),c.difficulty?.toLocaleString()||d.difficulty?.toLocaleString()||"—",c.agent||'—',c.ip,duration(c.since),c.accepted,c.rejected,c.last?new Date(c.last*1000).toLocaleTimeString():'—'])row.append(item('td',v));
+   return row;
+  }));
+  el('chain').textContent=d.chain;
+  el('version').textContent='v'+d.version;
+  el('reward').textContent=d.reward?'Job #'+d.job_id+' · '+amount(d.reward,d.coin):'';
+  el('outputs').replaceChildren();el('split').replaceChildren();
+  for(const p of d.payouts){
+   const part=document.createElement('span');part.style.flex=p.sats+' 1 0';el('split').append(part);
+   const row=document.createElement('div');row.className='out';
+   const script=item('button',p.address||p.script);script.className='copy';script.title=p.address?'Copy address':'Address unavailable · Copy output script';
+
+   row.append(item('b',p.role),script,item('span',(100*p.sats/d.reward).toFixed(2)+'%'),item('strong',amount(p.sats,d.coin)));
+   el('outputs').append(row);
+  }
+  el('explain').textContent=d.reward?'Current job · Payout addresses and amounts, not balances. Unrecognized outputs show their scripts. A payout requires an accepted block.'+(d.payouts.some(p=>p.role==='Pool output')?' The pool output may include more than the fee.':''):'Waiting for a verified job. Outputs appear here before mining starts.';
+  if(initial&&d.status==='Open settings')await settings();
+  initial=false;
+ }catch{el('scope').textContent='Unknown';el('scope').className='';el('linkstate').textContent='Unknown';el('linkstate').className='';el('state').textContent='Disconnected';el('state').className=''}
+ setTimeout(refresh,3000);
+}
+let original,access='';
+const unlock=el('unlock');
+el('cancel').onclick=()=>unlock.close();
+unlock.onclose=()=>{el('key').value='';el('wrong').textContent=''};
+el('unlock-form').onsubmit=async e=>{
+ e.preventDefault();
+ access=btoa(Array.from(new TextEncoder().encode(el('key').value),n=>String.fromCharCode(n)).join(''));
+ await settings();
+};
+const names={xbt:'Bitcoin Knots',xbtc:'Bitcoin Knots Cash',esf:'ElevenSeventyFive'};
+function selectCoin(){
+ const same=fields.coin.value===original.coin;
+ const preset=original.presets[fields.coin.value];
+ fields.wallet.value=same?original.wallet:'';
+ for(const k of ['pool_host','pool_port','pool_pubkey'])fields[k].value=same?original[k]:preset?.[k]??'';
+ form.querySelector('details').open=!same;
+ el('hint').textContent=preset?'Use a synced '+fields.coin.value.toUpperCase()+' node. For a separate miner, enter the private LAN IP of this computer.':'Experimental profile. Requires a matching FalconLink server, key and port. Do not use a BLAKE2b endpoint.';
+}
+function coins(){
+ el('coin').replaceChildren(...Object.entries(original.profiles).filter(([,v])=>v===el('algo').value).map(([k])=>new Option(k.toUpperCase()+' · '+names[k],k)));
+ selectCoin();
+}
+async function settings(){
+ const response=await fetch('/settings',{headers:{'X-Settings-Key':access}});
+ if(response.status===401){
+  access='';
+  if(unlock.open)el('wrong').textContent='Incorrect password. Try again.';
+  else unlock.showModal();
+  return;
+ }
+ original=await response.json();
+ unlock.close();
+ el('remove').hidden=!original.locked;
+ form.reset();el('error').textContent='';
+ el('algo').replaceChildren(new Option('BLAKE2b','BLAKE2b'));
+ coins();
+ for(const [k,v] of Object.entries(original))if(fields[k])fields[k].value=v;
+ selectCoin();dialog.showModal();
+}
+el('algo').onchange=coins;el('coin').onchange=selectCoin;
+el('gateway-config').onclick=settings;el('close').onclick=()=>dialog.close();
+dialog.onclose=()=>{access='';form.reset()};
+form.onsubmit=async event=>{
+ event.preventDefault();el('save').disabled=true;
+ try{
+  if(fields.new_password.value!==el('confirm').value){el('error').textContent='Settings passwords do not match.';return}
+  const result=await fetch('/settings',{method:'POST',headers:{'Content-Type':'application/json','X-FalconLink':'settings','X-Settings-Key':access},body:JSON.stringify(Object.fromEntries(new FormData(form)))});
+  const data=await result.json();
+  if(data.ok)dialog.close();else el('error').textContent=data.error;
+ }catch{el('error').textContent='Could not save. Check the gateway connection.'}
+ finally{el('save').disabled=false}
+};
+refresh();

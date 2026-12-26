@@ -1,0 +1,323 @@
+"""Local-only control plane. Never send stored RPC credentials to the browser."""
+
+import asyncio
+import base64
+import copy
+import hashlib
+import hmac
+import ipaddress
+import json
+import os
+import re
+import tempfile
+import time
+from pathlib import Path
+from urllib.parse import urlsplit
+
+from aiohttp import web
+
+from . import __version__
+from .wire import check
+from .work import PROFILES, share_unit
+
+ROOT = Path(__file__).with_name("static")
+ASSETS = {
+    "index.html",
+    "codefalcon.png",
+    "falcon-night.webp",
+    "chakra-bold.ttf",
+    "ui.js",
+    "style.css",
+}
+
+
+def password_hash(password, salt):
+    return hashlib.scrypt(password.encode(), salt=salt, n=2**14, r=8, p=1).hex()
+
+
+def authorized(cfg, encoded):
+    lock = cfg.get("settings_lock")
+    if not lock:
+        return True
+    if not encoded or len(encoded) > 2048:
+        return False
+    try:
+        password = base64.b64decode(encoded, validate=True).decode()
+        return hmac.compare_digest(
+            password_hash(password, bytes.fromhex(lock["salt"])), lock["hash"]
+        )
+    except ValueError:
+        return False
+
+
+POOL_PRESETS = {
+    "xbt": {
+        "pool_host": "falconlink.codefalcon.dev",
+        "pool_port": 28915,
+        "pool_pubkey": "4c511f76e0a8e0de8b2e2b5dd2390afad6ed22d5f601fe85643b22fd13b0264b1c695a688e284ee0cf3577b7e9a87cac7faca2fadc859dc6dc7917e36a9d133e",
+    },
+    "xbtc": {
+        "pool_host": "falconlink.codefalcon.dev",
+        "pool_port": 28917,
+        "pool_pubkey": "f2b405ebde226a7a67284812427dbb88c50efc0a564580452195ee2af5ded4a1fa16733b82422d56b82d451a68b0e521b091178fd2b489f7bbd9908f93645f0d",
+    },
+    "esf": {
+        "pool_host": "falconlink.codefalcon.dev",
+        "pool_port": 28918,
+        "pool_pubkey": "d7e45de725987dc6092cc3b7bfb15d8bbfb2feb2f26bf88223079f37845d86e3012b59fe79776fe659a08c10bd0bc751e9b744e84e5123941402461a77035218",
+    },
+}
+
+
+def safe_config(cfg):
+    node = cfg["bitcoind"]
+    url = urlsplit(node["rpcurl"])
+    host = url.hostname or ""
+    if ":" in host:
+        host = f"[{host}]"
+    return dict(
+        coin=cfg["mining"].get("coin", "xbt"),
+        wallet=cfg["mining"]["pool_address"],
+        miner_tag=cfg["mining"].get("miner_tag", "FalconLink"),
+        rpcurl=f"{url.scheme}://{host}" + (f":{url.port}" if url.port else ""),
+        rpcuser=node["rpcuser"],
+        listen_addr=cfg["stratum"].get("listen_addr", "127.0.0.1"),
+        listen_port=cfg["stratum"]["listen_port"],
+        profiles=PROFILES,
+        presets=POOL_PRESETS,
+        locked=bool(cfg.get("settings_lock")),
+        difficulty=max(2048, cfg["stratum"].get("difficulty", 2048)),
+        **{k: cfg["falconlink"][k] for k in ("pool_host", "pool_port", "pool_pubkey")},
+    )
+
+
+def updated(old, fields):
+    cfg = copy.deepcopy(old)
+    coin = fields["coin"]
+    check(coin in PROFILES and re.fullmatch("[A-Za-z0-9:]{25,100}", fields["wallet"]))
+    node = cfg["bitcoind"]
+    url = urlsplit(fields["rpcurl"])
+    check(
+        url.scheme in ("http", "https")
+        and url.hostname
+        and url.port
+        and url.username is None
+        and not url.query
+        and not url.fragment
+        and url.path in ("", "/")
+    )
+    if not fields.get("rpcpassword"):
+        check(
+            node["rpcurl"].rstrip("/") == fields["rpcurl"].rstrip("/")
+            and node["rpcuser"] == fields["rpcuser"]
+            and node["rpcpassword"]
+        )
+    else:
+        node["rpcpassword"] = fields["rpcpassword"]
+    node.update(rpcurl=fields["rpcurl"], rpcuser=fields["rpcuser"])
+    ip = ipaddress.ip_address(fields["listen_addr"])
+    check(
+        ip.version == 4
+        and ip.is_private
+        and not ip.is_unspecified
+        and not ip.is_multicast
+    )
+    check(re.fullmatch("[a-zA-Z0-9.-]{1,253}", fields["pool_host"]))
+    check(re.fullmatch("[a-fA-F0-9]{128}", fields["pool_pubkey"]))
+    check(
+        1 <= int(fields["pool_port"]) <= 65535
+        and 1024 <= int(fields["listen_port"]) <= 65535
+    )
+    check(int(fields["listen_port"]) != cfg["api"]["listen_port"])
+    cfg["falconlink"] = {
+        "pool_host": fields["pool_host"],
+        "pool_port": int(fields["pool_port"]),
+        "pool_pubkey": fields["pool_pubkey"],
+    }
+    cfg["stratum"] = {"listen_addr": str(ip), "listen_port": int(fields["listen_port"])}
+    difficulty = int(fields.get("difficulty", 2048))
+    check(2048 <= difficulty <= 2**52 and not difficulty & (difficulty - 1))
+    cfg["stratum"]["difficulty"] = difficulty
+    password = fields.get("new_password", "")
+    if password:
+        check(
+            isinstance(password, str)
+            and len(password) <= 256
+            and not fields.get("remove_password")
+        )
+        salt = os.urandom(16)
+        cfg["settings_lock"] = {
+            "salt": salt.hex(),
+            "hash": password_hash(password, salt),
+        }
+    elif fields.get("remove_password"):
+        cfg.pop("settings_lock", None)
+    miner_tag = fields.get("miner_tag", "FalconLink").strip()
+    check(re.fullmatch(r"[ -~]{0,32}", miner_tag))
+    cfg["mining"] = {
+        "coin": coin,
+        "pool_address": fields["wallet"],
+        "miner_tag": miner_tag,
+    }
+    return cfg
+
+
+def save(path, cfg):
+    with tempfile.NamedTemporaryFile(mode="w", dir=path.parent, delete=False) as tmp:
+        try:
+            json.dump(cfg, tmp, indent=2)
+            tmp.flush()
+            os.fsync(tmp.fileno())
+            os.replace(tmp.name, path)
+        finally:
+            Path(tmp.name).unlink(missing_ok=True)
+
+
+STARTED = time.monotonic()
+
+
+def job_info(j, coin):
+    if not j:
+        return None
+    t = j.t
+    tx = t["transactions"]
+
+    def total(field):
+        return sum(x[field] for x in tx) if all(field in x for x in tx) else None
+
+    return {
+        "created": j.created,
+        "previous": t["previousblockhash"],
+        "target": t["target"],
+        "witness": t.get("default_witness_commitment"),
+        "difficulty": share_unit(coin) / (j.target + 1),
+        "version": j.version,
+        "bits": t["bits"],
+        "time": t["curtime"],
+        "minimum": t.get("mintime"),
+        "limits": [t.get(k) for k in ("sizelimit", "weightlimit", "sigoplimit")],
+        "size": sum(map(len, j.txs)),
+        "weight": total("weight"),
+        "sigops": total("sigops"),
+        "transactions": len(tx),
+    }
+
+
+async def dashboard(controller, port):
+    @web.middleware
+    async def local(request, handler):
+        if request.host not in (f"127.0.0.1:{port}", f"localhost:{port}"):
+            raise web.HTTPForbidden()
+        if request.method == "POST" and (
+            request.headers.get("Origin") != "http://" + request.host
+            or request.content_type != "application/json"
+            or request.headers.get("X-FalconLink") != "settings"
+        ):
+            raise web.HTTPForbidden()
+        result = await handler(request)
+        result.headers.update(
+            {
+                "Cache-Control": "no-store",
+                "X-Frame-Options": "DENY",
+                "Content-Security-Policy": "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'; style-src 'self' 'unsafe-inline'",
+            }
+        )
+        return result
+
+    app = web.Application(middlewares=[local], client_max_size=8192)
+
+    async def stats(request):
+        g = controller.gateway
+        j = g.jobs.get(g.index)
+        return web.json_response(
+            dict(
+                version=__version__,
+                locked=bool(g.cfg.get("settings_lock")),
+                miner_tag=g.miner_tag if j and g.blake else None,
+                uptime=int(time.monotonic() - STARTED),
+                share_stats=g.share_stats,
+                public_key=g.cfg["falconlink"]["pool_pubkey"],
+                current_job=job_info(j, g.coin),
+                connected=g.pool_config is not None,
+                tag=g.pool_config[2].decode("utf-8", "replace").strip("\0")
+                if g.pool_config
+                else None,
+                minimum=(1 << g.pool_config[3]) if g.pool_config else None,
+                requested=g.difficulty,
+                upstream=g.cfg["falconlink"]["pool_host"]
+                + ":"
+                + str(g.cfg["falconlink"]["pool_port"]),
+                miner_host=g.cfg["stratum"].get("listen_addr", "127.0.0.1"),
+                miner_port=g.cfg["stratum"]["listen_port"],
+                listening=bool(g.listener and g.listener.is_serving()),
+                listener_error=g.listener_error,
+                miner_event=g.last_miner_event,
+                miner_time=g.last_miner_time,
+                wallet=g.wallet,
+                online=bool(j),
+                chain=g.coin.upper() + " · " + PROFILES[g.coin],
+                coin=g.coin.upper(),
+                status=controller.status,
+                height=j.t["height"] if j else None,
+                workers=list(g.workers.values()),
+                hashrate=g.hashrate.rate(),
+                clients=[
+                    dict(client, hashrate=g.client_rates[writer].rate())
+                    for writer, client in g.clients.items()
+                ],
+                difficulty=(1 << j.exp) if j else None,
+                payouts=[
+                    dict(p, address=g.addresses.get(p["script"])) for p in j.payouts
+                ]
+                if j
+                else [],
+                reward=j.t["coinbasevalue"] if j else None,
+                job_id=j.index if j else None,
+                **g.counters,
+            )
+        )
+
+    async def settings(request):
+        try:
+            async with controller.lock:
+                current = controller.gateway.cfg
+                if not await asyncio.to_thread(
+                    authorized, current, request.headers.get("X-Settings-Key")
+                ):
+                    return web.json_response(
+                        {"error": "Settings password required."}, status=401
+                    )
+                if request.method == "GET":
+                    return web.json_response(safe_config(current))
+                if request.path == "/restart":
+                    if (await request.json()).get("confirm") is not True:
+                        return web.json_response({"ok": False}, status=400)
+                    await controller.restart()
+                    return web.json_response({"ok": True})
+                fields = await request.json()
+                cfg = await asyncio.to_thread(updated, current, fields)
+                await controller.apply(cfg)
+        except (KeyError, ValueError, TypeError, OSError, AttributeError):
+            return web.json_response(
+                {
+                    "error": "Check the wallet, ports, key and LAN IP. Re-enter the password when changing RPC details."
+                },
+                status=400,
+            )
+        return web.json_response({"ok": True})
+
+    async def asset(request):
+        name = request.path[1:] or "index.html"
+        if name not in ASSETS:
+            raise web.HTTPNotFound()
+        return web.FileResponse(ROOT / name)
+
+    app.router.add_get("/stats.json", stats)
+    app.router.add_get("/settings", settings, allow_head=False)
+    app.router.add_post("/settings", settings)
+    app.router.add_post("/restart", settings)
+    app.router.add_get("/{name:.*}", asset)
+    runner = web.AppRunner(app, access_log=None)
+    await runner.setup()
+    await web.TCPSite(runner, "127.0.0.1", port).start()
+    return runner

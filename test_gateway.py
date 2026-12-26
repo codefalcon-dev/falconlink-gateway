@@ -1,0 +1,290 @@
+import asyncio
+import unittest
+from unittest.mock import patch
+
+from falcon_gateway.gateway import Gateway, reports_enabled
+from falcon_gateway.ui import POOL_PRESETS
+from falcon_gateway.wire import Channel, Identity
+from falcon_gateway.work import Job, parse_config, split, validation
+
+TEMPLATE = {
+    "height": 987669,
+    "bits": "1900b636",
+    "target": "b636" + "00" * 22,
+    "version": 0xA0000000,
+    "coinbasevalue": 312500000,
+    "previousblockhash": "12" * 32,
+    "curtime": 1798305346,
+    "transactions": [],
+}
+CONFIG = (b"\0\x14" + bytes(20), bytes(4), b"/pool.codefalcon.dev/", 14)
+
+
+class GatewayTests(unittest.IsolatedAsyncioTestCase):
+    def test_pinned_lan_reports(self):
+        for coin, preset in POOL_PRESETS.items():
+            self.assertTrue(reports_enabled(coin, preset))
+            for host in ("10.1.2.3", "172.31.0.1", "192.168.1.2"):
+                lan = dict(preset, pool_host=host)
+                self.assertTrue(reports_enabled(coin, lan))
+                self.assertFalse(reports_enabled(coin, dict(lan, pool_port=1)))
+                self.assertFalse(reports_enabled(coin, dict(lan, pool_pubkey="")))
+            for host in ("172.32.0.1", "127.0.0.1", "other.example", "10.1.2.3.example"):
+                self.assertFalse(reports_enabled(coin, dict(preset, pool_host=host)))
+
+    def test_pool_fee_label_uses_actual_satoshis(self):
+        template = {**TEMPLATE, "coinbasevalue": 312871915}
+        for net, label in [
+            (309743196, "Pool fee"),
+            (309743195, "Pool output"),
+            (0, "Pool output"),
+        ]:
+            with self.subTest(net=net):
+                outputs = [(net, b"\x00\x14" + bytes(20))] if net else []
+                job = Job(template, CONFIG, (1, outputs), 1)
+                self.assertEqual(job.payouts[-1]["role"], label)
+                self.assertEqual(
+                    job.payouts[-1]["sats"], template["coinbasevalue"] - net
+                )
+
+    async def test_channel(self):
+        pool = Identity()
+
+        async def peer(reader, writer):
+            try:
+                server = Channel(reader, writer)
+                await server.accept(pool)
+                for i in range(4):
+                    cmd, data = await server.receive()
+                    await server.send(data, cmd)
+            finally:
+                writer.close()
+
+        server = await asyncio.start_server(peer, "127.0.0.1", 0)
+        async with server, asyncio.timeout(3):
+            client = Channel(
+                *await asyncio.open_connection(
+                    "127.0.0.1", server.sockets[0].getsockname()[1]
+                )
+            )
+            await client.connect(pool.public)
+            for i in range(4):
+                await client.send(bytes([i]))
+                self.assertEqual(await client.receive(), (5, bytes([i])))
+            client.writer.close()
+            await client.writer.wait_closed()
+
+    def test_bad_data(self):
+        for malformed in (b"", b"\x99\1", bytes(256)):
+            with self.assertRaises(ValueError):
+                parse_config(malformed)
+            with self.assertRaises(ValueError):
+                split(malformed, 100)
+
+    async def test_low_difficulty_not_relayed(self):
+        g = Gateway({"mining": {"pool_address": "test"}})
+        g.jobs[1] = Job(TEMPLATE, CONFIG, (1, []), 1)
+        with self.assertRaises(ValueError):
+            await g.submit(bytes(4), ["test", "1", "00" * 8, "00" * 8, "00" * 8])
+        self.assertEqual(g.counters["submitted"], 0)
+        self.assertEqual(g.share_stats["local_bad"], [1, 1 << g.jobs[1].exp])
+        self.assertEqual(g.share_stats["pool_bad"], [0, 0])
+
+    def test_per_miner_vardiff_and_retained_jobs(self):
+        from falcon_gateway.gateway import VarDiff
+
+        with patch("falcon_gateway.gateway.time.monotonic") as clock:
+            clock.return_value = 0
+            fast, slow = VarDiff(11), VarDiff(11)
+            jobs = {}
+            for i in range(1, 5):
+                jobs[i] = Job(TEMPLATE, (*CONFIG[:3], 11), (1, []), i)
+            first = fast.assign(jobs[1], jobs)
+            slow.assign(jobs[1], jobs)
+            fast.work = 2048 * 30
+            clock.return_value = 31
+            second = fast.assign(jobs[2], jobs)
+            self.assertEqual(second.exp, 12)
+            self.assertEqual(slow.assign(jobs[2], jobs).exp, 11)
+            self.assertEqual(fast.jobs[1].exp, 11)
+            self.assertIs(first, jobs[1])
+            self.assertNotEqual(second.hook, jobs[2].hook)
+            self.assertEqual(second.coinbase[second.at], 12)
+            self.assertEqual(
+                second.share("test", bytes(12), bytes(8), bytes(8), False)[4], 12
+            )
+            fast.work = 9 * 4096
+            clock.return_value = 122
+            self.assertEqual(fast.assign(jobs[3], jobs).exp, 12)
+            clock.return_value = 214
+            self.assertEqual(fast.assign(jobs[4], {4: jobs[4]}).exp, 11)
+            self.assertEqual(list(fast.jobs), [4])
+            self.assertEqual(slow.assign(jobs[4], jobs).exp, 11)
+
+    async def test_stale_offer_retry_is_native_only(self):
+        from unittest.mock import AsyncMock
+
+        for native in (True, False):
+            g = Gateway({"mining": {"pool_address": "test"}})
+            g.native = native
+            g.allocation = asyncio.get_running_loop().create_future()
+            g.channel = AsyncMock()
+            g.channel.receive.side_effect = [
+                (5, b"\xf9"),
+                (5, b"\x11split"),
+                ConnectionError(),
+            ]
+            with self.assertRaises(ConnectionError):
+                await g.read_pool()
+            self.assertTrue(g.refresh.is_set())
+            self.assertEqual(g.allocation.result(), None if native else b"\x11split")
+
+    async def test_restart_resets_session_only(self):
+        from falcon_gateway.gateway import Controller
+
+        ctrl = Controller(None, {"mining": {"pool_address": ""}})
+        old = ctrl.gateway
+        old.counters["accepted"] = 17
+        await ctrl.restart()
+        try:
+            self.assertIsNot(old, ctrl.gateway)
+            self.assertEqual(ctrl.gateway.cfg, old.cfg)
+            self.assertEqual(ctrl.gateway.counters["accepted"], 0)
+        finally:
+            await ctrl.stop()
+
+    def test_header(self):
+        with patch("falcon_gateway.work.token_bytes", side_effect=lambda n: bytes(n)):
+            j = Job(TEMPLATE, CONFIG, (1, []), 1)
+        proof, header = j.proof(bytes(12), bytes(8), bytes(8))
+        self.assertEqual(len(header), 164)
+        self.assertEqual(j.notify(True)[6], "1b03ffff")
+        self.assertEqual(j.coinbase[j.at], 14)
+        self.assertEqual(
+            validation(b"\x50\x12\x01", {1: j}, bytes(16)), b"\x50\x92\x01\x01\0\0\xfe"
+        )
+        self.assertNotEqual(proof, j.proof(bytes(12), bytes(8), bytes(range(8)))[0])
+
+
+class AlgorithmTests(unittest.TestCase):
+    def test_classic_headers(self):
+        from hashlib import sha3_256, sha256
+
+        from falcon_gateway.work import ClassicJob
+
+        t = {**TEMPLATE, "version": 0x20000000}
+        for coin in ("btc", "fjar"):
+            job = ClassicJob(t, CONFIG, (1, []), 3, coin)
+            extra = bytes(range(12))
+            clock = bytes.fromhex("81058065")
+            nonce = bytes.fromhex("abcdef01")
+            score, header = job.proof(extra, clock, nonce)
+            self.assertEqual(len(header), 80)
+            self.assertEqual(header[68:72], clock)
+            self.assertEqual(header[-4:], nonce)
+            h = header
+            for _ in range(2 if coin == "btc" else 3):
+                h = (sha256 if coin == "btc" else sha3_256)(h).digest()
+            self.assertEqual(score, int.from_bytes(h, "little"))
+            self.assertEqual(job.notify(True)[5], "20000000")
+            self.assertEqual(job.share("worker", extra, clock, nonce, False)[0], 97)
+
+    def test_profile_is_pinned(self):
+        with self.assertRaises(KeyError):
+            Gateway({"mining": {"coin": "invalid", "pool_address": "wallet"}})
+
+
+class SettingsTests(unittest.TestCase):
+    def test_saved_secret_does_not_follow_another_host(self):
+        import json
+        from pathlib import Path
+
+        from falcon_gateway.ui import safe_config, updated
+
+        cfg = json.loads(Path("falcon_gateway/defaults.txt").read_text())
+        cfg["bitcoind"]["rpcpassword"] = "local-test"
+        public = safe_config(cfg)
+        self.assertNotIn("local-test", json.dumps(public))
+        public["wallet"] = "1BoatSLRHtKNngkdXEeobR76b53LETtpyT"
+        self.assertEqual(updated(cfg, public)["bitcoind"]["rpcpassword"], "local-test")
+        public["rpcurl"] = "http://localhost:1234"
+        with self.assertRaises(ValueError):
+            updated(cfg, public)
+
+    def test_version(self):
+        from falcon_gateway import __version__
+
+        self.assertRegex(__version__, r"^\d+\.\d+\.\d+$")
+
+
+class HashrateTests(unittest.TestCase):
+    def test_window(self):
+        from falcon_gateway.gateway import Hashrate
+
+        with patch("falcon_gateway.gateway.time.monotonic") as clock:
+            clock.return_value = 0
+            rate = Hashrate()
+            self.assertEqual(rate.rate(), 0)
+            rate.add(100)
+            rate.add(200)
+            clock.return_value = 10
+            rate.add(600)
+            self.assertEqual(rate.rate(), 90)
+            clock.return_value = 600
+            self.assertEqual(rate.rate(), 1)
+            clock.return_value = 610
+            self.assertEqual(rate.rate(), 0)
+
+
+class DashboardTests(unittest.IsolatedAsyncioTestCase):
+    async def test_payout_address_formats(self):
+        from types import SimpleNamespace
+        from unittest.mock import AsyncMock
+
+        g = Gateway({"mining": {"pool_address": "test"}})
+        g.call = AsyncMock(
+            side_effect=[
+                {"address": "modern"},
+                {"addresses": ["legacy"]},
+                {"addresses": ["a", "b"]},
+            ]
+        )
+        await g.resolve_addresses(
+            SimpleNamespace(payouts=[{"script": s} for s in ("00", "01", "02", "00")])
+        )
+        self.assertEqual(g.addresses, {"00": "modern", "01": "legacy"})
+        self.assertEqual(g.call.await_count, 3)
+
+    def test_optional_lock_and_difficulty(self):
+        import base64
+        import json
+        from pathlib import Path
+
+        from falcon_gateway.ui import authorized, safe_config, updated
+
+        config = json.loads(Path("falcon_gateway/defaults.txt").read_text())
+        self.assertTrue(authorized(config, None))
+        form = safe_config(config)
+        self.assertEqual(form["difficulty"], 2048)
+        form.update(
+            wallet="1BoatSLRHtKNngkdXEeobR76b53LETtpyT",
+            rpcpassword="example",
+            difficulty="4096",
+            new_password="example-lock",
+        )
+        self.assertEqual(form["miner_tag"], "FalconLink")
+        with self.assertRaises(ValueError):
+            updated(config, {**form, "miner_tag": "X" * 33})
+        form["miner_tag"] = "CodeMaster"
+        locked = updated(config, form)
+        self.assertEqual(Gateway(locked).miner_tag, "CodeMaster")
+        self.assertEqual(Gateway(locked).difficulty, 4096)
+        self.assertNotIn("example-lock", json.dumps(locked))
+        self.assertFalse(authorized(locked, None))
+        self.assertTrue(authorized(locked, base64.b64encode(b"example-lock").decode()))
+        self.assertFalse(authorized(locked, base64.b64encode(b"wrong").decode()))
+        form.update(new_password="", remove_password=True)
+        self.assertTrue(authorized(updated(locked, form), None))
+        for n in (0, -1, 1024, 2049, 1 << 53):
+            with self.assertRaises(ValueError):
+                updated(config, {**form, "difficulty": n})

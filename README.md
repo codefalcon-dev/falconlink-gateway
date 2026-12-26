@@ -1,0 +1,143 @@
+<div align="center">
+
+<img src="falcon_gateway/static/codefalcon.png" width="68" alt="CodeFalcon">
+
+# FalconLink-Gateway
+
+**CODEFALCON SIGNATURE**  ·  Local block templates  /  Encrypted pool link  /  Live miner dashboard
+
+[![License: MIT](https://img.shields.io/badge/license-MIT-49edce?style=flat-square)](LICENSE)
+![Python 3.11+](https://img.shields.io/badge/python-3.11%2B-51dcff?style=flat-square)
+[![Version](https://img.shields.io/github/v/tag/codefalcon-dev/falconlink-gateway?sort=semver&label=version&style=flat-square&color=55e8ff)](https://github.com/codefalcon-dev/falconlink-gateway/tags)
+
+[**CodeFalcon Pool**](https://pool.codefalcon.dev/?coin=xbt) · [Quick start](#quick-start) · [BLAKE2b coins](#blake2b-coins) · [Dashboard](#dashboard) · [Troubleshooting](#troubleshooting)
+
+</div>
+
+FalconLink-Gateway connects **BLAKE2b** miners to CodeFalcon Pool on **XBT, XBTC and ESF**. Your node chooses transactions. FalconLink-Gateway adds the pool’s payout instructions, checks the candidate with your node and sends work to miners on your LAN. Your ASIC talks to the gateway, not to the public pool port.
+
+![FalconLink-Gateway v0.5.2 showing Settings, 10-minute hashrate, connected clients and block payouts](docs/dashboard-v0.5.2.png)
+
+*FalconLink-Gateway v0.5.2 · BLAKE2b dashboard · BLAKE2b-only algorithm selector, per-miner VarDiff, client stats and verified job details. Test session with illustrative hashrate, wallet payouts and pool fee, not a payment.*
+
+## Quick start
+
+Install **Python 3.11 or newer** and sync the node for your chain. For XBT, use a Bitcoin Knots node following the BLAKE2b fork.
+
+```sh
+git clone https://github.com/codefalcon-dev/falconlink-gateway.git
+cd falconlink-gateway
+python3 -m venv .venv
+.venv/bin/python -m pip install .
+.venv/bin/falconlink
+```
+
+<details>
+<summary>Windows · PowerShell</summary>
+
+```powershell
+git clone https://github.com/codefalcon-dev/falconlink-gateway.git
+Set-Location falconlink-gateway
+py -3 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install .
+.\.venv\Scripts\falconlink.exe
+```
+</details>
+
+1. Open [**Settings**](http://127.0.0.1:7152/) in the top bar beside the connection status on the gateway computer. The browser opens automatically on first launch unless you pass `--no-browser`.
+2. Select **BLAKE2b → XBT, XBTC or ESF**. Enter a public payout address for that chain and your node’s RPC URL, username and password. Never enter a wallet seed or private key.
+3. For a separate ASIC, set **Gateway LAN IP** to the gateway computer’s private IPv4 address. Select **Save & connect**. Wait for **Online** and a block height.
+4. Configure the miner using the example below. Replace the IP and wallet; use a different worker name on each device.
+
+| Miner field | Example |
+|:--|:--|
+| URL | `stratum+tcp://192.168.1.20:3333` |
+| Username | `YOUR_XBT_ADDRESS.rig01` |
+| Password | `x` |
+
+## BLAKE2b coins
+
+Use a BLAKE2b miner that supports Siacoin Stratum with v2 headers. Point the miner at your local gateway. The gateway connects to the pool endpoint for your selected coin.
+
+| Coin | Network | FalconLink endpoint |
+|:--|:--|:--|
+| **XBT** | Bitcoin Knots | `falconlink.codefalcon.dev:28915` |
+| **XBTC** | Bitcoin Knots Cash | `falconlink.codefalcon.dev:28917` |
+| **ESF** | ElevenSeventyFive | `falconlink.codefalcon.dev:28918` |
+
+Each coin has its own port and pinned public key. Switching coins loads the matching pool preset and clears the payout address. Enter an address for the new coin before reconnecting. The gateway does not fall back to solo mining.
+
+## Dashboard
+
+| Panel | What to look for |
+|:--|:--|
+| **Miner setup** | Copy the Stratum URL and worker login into your miner. A loopback address only works on the gateway computer. |
+| **Pool link** | Authenticated connection status, upstream host, received coinbase tag and difficulty. Initial and minimum difficulty default to 2,048. You can select a higher power of two in Settings. A higher pool minimum takes precedence. |
+| **Hashrate** | Estimated from accepted work over the last 10 minutes, or since startup for a new session. Each client uses its own connection time. Recent work from disconnected clients still counts toward the gateway total until it expires. |
+| **Clients** | One row per TCP client, including those waiting for authorization. Check worker, current difficulty, agent, local IP, uptime, accepted and rejected shares, and last submission. |
+| **Block payouts** | The active job’s copyable payout addresses, amounts and percentages. If the node cannot resolve a unique address, the raw output script is shown. The 1% fee is labeled **Pool fee**. Other amounts are labeled **Pool output** because they may include more than the fee. |
+| **Settings** | Node, payout address, miner listener and pool key. Saving reconnects local miners. An unchanged RPC login can keep its stored password. |
+
+**VarDiff** adjusts each BLAKE2b miner independently, targeting roughly one accepted share every 10 seconds. It steps up or down by a factor of two on new jobs. Earlier jobs keep their original difficulty while valid. The gateway counts local rejects separately from pool rejects. CodeFalcon’s XBTC and ESF dashboards show pool rejects over 24 hours, not the gateway session total.
+
+**Restart** (beside Settings) asks for confirmation and your settings password if configured. It restarts the mining connections and resets session counters without changing saved settings or the pool’s work ledger. The dashboard stays open.
+
+**Secondary / Miner Tag** defaults to `FalconLink`. Set up to 32 printable ASCII characters or clear it in Settings. This tag is public in a BLAKE2b block’s coinbase; do not put private information there. It does not replace the pool tag.
+
+For CodeFalcon’s pinned endpoints (including private RFC 1918 IPv4 addresses with the same coin-specific port and public key) the gateway separately reports a receipt for an accepted share, a random session identifier, the worker name, miner agent, session rejection count, public secondary tag and gateway version to the pool over HTTPS. Use a public worker name. Reports never change credits or payouts and are not required for mining. Other gateways can continue using the XBT DATUM connection without reporting.
+
+**A share is not a balance.** XBT uses an 8× difficulty rolling work window and a 1% pool fee. A payout requires an accepted block. See the [pool guide](https://pool.codefalcon.dev/guide/?coin=xbt) for output limits and settlement details.
+
+### Remote miners
+
+**Online** describes the upstream pool link, not external reachability. Check **Miner setup** separately. If it says **Local only**, set Gateway LAN IP to the gateway computer’s private IP, not the router’s public address. Test on the LAN first. The latest connection event distinguishes TCP, subscribe and authorization. Use the displayed wallet and a worker suffix.
+
+For a remote service, restrict inbound access to trusted sources. If using NAT, the external TCP port must forward to the displayed LAN IP and local Stratum port. Never expose the dashboard or node RPC. The miner password `x` is not access control. The public FalconLink upstream port is not a Stratum endpoint.
+
+### Optional settings password
+
+There is no password by default. Set one under **Settings → Settings access** to lock both reading and saving settings. Reopen Settings with the current password to change or remove it. This does not hide dashboard statistics or payout addresses and is separate from the miner and RPC passwords.
+
+### Network boundaries
+
+| Direction | TCP | Access |
+|:--|:--|:--|
+| Browser → gateway | 7152 | Loopback only |
+| ASIC → gateway | 3333 | Trusted LAN only |
+| Gateway → node | Your RPC port | Private network only |
+| Gateway → XBT / XBTC / ESF | 28915 / 28917 / 28918 | Outbound, encrypted |
+
+Keep the dashboard and RPC private. Do not expose Stratum to unrestricted internet traffic. Settings are stored locally under `~/.falconlink/`; protect the machine and account. The RPC password is not returned by the settings API.
+
+## Winning-block recovery
+
+The gateway writes winning submissions (not ordinary shares) to a private SQLite
+outbox alongside its configuration before submitting them. Keep that directory
+writable and persistent. The outbox contains block and worker data, not RPC
+credentials. Restarting with the same coin, wallet and pool key resumes retries.
+Failures back off up to five minutes. Do not delete the database during upgrades.
+
+When both ends negotiate `replay1`, XBTC and ESF can recover a winning submission
+after reconnecting. The pool checks the original signed allocation and canonical
+block header before acknowledging the exact proof. Duplicate delivery does not
+earn duplicate credit. Standard DATUM sessions use no new messages. On XBT the
+gateway retries local broadcast and checks the CodeFalcon block listing; that
+confirms visibility, not a retroactive share credit. No queue guarantees a block
+will win a chain race.
+
+## Troubleshooting
+
+- **Waiting for work:** verify node sync, the selected chain, pool address and key. XBT must advertise the BLAKE2b rule.
+- **No clients:** use the gateway computer’s IP instead of localhost on external ASICs. Check the LAN firewall.
+- **Client disconnects:** use the configured wallet followed by a dot and a simple worker name. Check that the miner supports Siacoin Stratum with v2 headers.
+- **No shares yet:** connecting and receiving work do not count as an accepted share. Check job difficulty and the worker row.
+
+## Development
+
+Run `.venv/bin/python -m unittest` from the checkout for offline tests. Use `.venv/bin/falconlink --version` to check the installed version. Gateway tags are separate from pool website versions.
+
+## License and compatibility
+
+Original FalconLink-Gateway code is under the [MIT License](LICENSE). The XBT client supports DATUM v1. For another implementation of the protocol, see [CONVOY Mining’s DATUM Gateway](https://github.com/CONVOYMining/datum_gateway). FalconLink-Gateway is a separate project and does not bundle that gateway. No third-party endorsement is implied.
+
+Dependencies retain their own licenses. Chakra Petch is distributed under the [SIL Open Font License](falcon_gateway/static/chakra-OFL.txt). CodeFalcon branding and artwork belong to CodeFalcon.

@@ -1,0 +1,24 @@
+{
+  "bitcoind": {
+    "rpcurl": "http://127.0.0.1:8332",
+    "rpcuser": "",
+    "rpcpassword": ""
+  },
+  "mining": {
+    "pool_address": "",
+    "coin": "xbt"
+  },
+  "stratum": {
+    "listen_addr": "127.0.0.1",
+    "listen_port": 3333,
+    "difficulty": 2048
+  },
+  "api": {
+    "listen_port": 7152
+  },
+  "falconlink": {
+    "pool_host": "falconlink.codefalcon.dev",
+    "pool_port": 28915,
+    "pool_pubkey": "4c511f76e0a8e0de8b2e2b5dd2390afad6ed22d5f601fe85643b22fd13b0264b1c695a688e284ee0cf3577b7e9a87cac7faca2fadc859dc6dc7917e36a9d133e"
+  }
+}
