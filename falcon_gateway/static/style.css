@@ -56,7 +56,13 @@ dd{margin:0 0 0 12px;font:600 13px monospace;overflow-wrap:anywhere}
  section{background-position:center,right clamp(-126px, 50vw - 294px, -10px) top;background-image:linear-gradient(90deg,#06111b 3%,#06111bcf 49%,transparent 90%),url(falcon-night.webp)}
 }
 
-#auxOption[hidden],#auxWallet[hidden],#auxState[hidden],#auxLabel[hidden]{display:none}
+#auxOption[hidden],#auxWallet[hidden]{display:none}
 #auxOption{display:flex;align-items:center;gap:10px;color:#b9a8ff}
 #auxEnabled{width:16px;height:16px;margin:0;accent-color:#b9a8ff}
 #auxWallet span{font-size:12px;color:#abc0cc}
+
+#mergePanel{margin-top:14px;padding:11px 14px;border:1px solid #393958;border-left:3px solid #b9a8ff;border-radius:5px;background:#171c30}
+.mergeTitle{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px;color:#c7bbff;font-size:14px}
+#auxState{margin-top:6px;color:#c3d5e5;font:600 12px/1.6 monospace}
+#mergePanel:has(.off){background:transparent;border-color:#253b4b}
+#mergePanel .off,#mergePanel:has(.off) strong{color:#a6baca}

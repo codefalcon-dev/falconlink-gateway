@@ -74,9 +74,13 @@ async function refresh(){
   el('linkstate').className=d.connected?'up':'';
   el('upstream').textContent=d.upstream;
   el('tag').textContent=d.tag||'—';
-  el('auxLabel').hidden=el('auxState').hidden=!d.merged;
-  el('auxState').textContent=d.aux_height?'#'+n(d.aux_height)+' · '+n(d.aux_accepted)+' accepted · '+n(d.aux_rejected)+' rejected':'ESF inactive · check address and connection';
-  el('auxState').className=d.aux_height?'up':'';
+  const active=d.connected && d.online && d.aux_height;
+  el('mergePanel').hidden=!['XBT','XBTC'].includes(d.coin);
+  el('mergeStatus').textContent=!d.merged?'Off':active?'● Active':'● Waiting';
+  el('mergeStatus').className=!d.merged?'off':active?'up':'';
+  el('auxState').textContent=!d.merged?'Enable ESF in Settings':active
+   ?d.coin+' + ESF · #'+n(d.aux_height)+' · '+n(d.aux_accepted)+' accepted · '+n(d.aux_rejected)+' rejected'
+   :d.online?'Waiting for ESF work · '+d.coin+' only':'Waiting for a pool job';
   el('secondary').textContent=d.miner_tag||'—';
   el('effective').textContent=d.difficulty?.toLocaleString()||'Waiting for work';
   el('floor').textContent='Requested: '+d.requested.toLocaleString()+' · Pool minimum: '+(d.minimum?.toLocaleString()||'—');
@@ -107,7 +111,11 @@ async function refresh(){
   el('explain').textContent=d.reward?'Current job · Payout addresses and amounts, not balances. Unrecognized outputs show their scripts. A payout requires an accepted block.'+(d.payouts.some(p=>p.role==='Pool output')?' The pool output may include more than the fee.':''):'Waiting for a verified job. Outputs appear here before mining starts.';
   if(initial&&d.status==='Open settings')await settings();
   initial=false;
- }catch{el('scope').textContent='Unknown';el('scope').className='';el('linkstate').textContent='Unknown';el('linkstate').className='';el('state').textContent='Disconnected';el('state').className=''}
+ }catch{
+  el('mergeStatus').textContent='Unknown';
+  el('mergeStatus').className='off';
+  el('auxState').textContent='Gateway data unavailable';
+  el('scope').textContent='Unknown';el('scope').className='';el('linkstate').textContent='Unknown';el('linkstate').className='';el('state').textContent='Disconnected';el('state').className=''}
  setTimeout(refresh,3000);
 }
 let original,access='';

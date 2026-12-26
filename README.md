@@ -16,9 +16,9 @@
 
 FalconLink-Gateway connects **BLAKE2b** miners to CodeFalcon Pool on **XBT, XBTC and ESF**. Your node chooses transactions. FalconLink-Gateway adds the pool’s payout instructions, checks the candidate with your node and sends work to miners on your LAN. Your ASIC talks to the gateway, not to the public pool port.
 
-![FalconLink-Gateway v0.8.0 showing Settings, 10-minute hashrate, connected clients and block payouts](docs/dashboard-v0.8.0.png)
+![FalconLink-Gateway v0.8.1 showing Settings, 10-minute hashrate, connected clients and block payouts](docs/dashboard-v0.8.1.png)
 
-*FalconLink-Gateway v0.8.0 · BLAKE2b dashboard · optional XBT or XBTC + ESF merged mining, per-miner VarDiff, client stats and verified job details. Test session with illustrative hashrate, wallet payouts and pool fee, not a payment.*
+*FalconLink-Gateway v0.8.1 · BLAKE2b dashboard · live merged mining status under Pool link, per-miner VarDiff, client stats and verified job details. Test session with illustrative hashrate, wallet payouts and pool fee, not a payment.*
 
 ## Quick start
 
@@ -79,8 +79,9 @@ receives the parent proof over a separate pinned link. Allow outbound TCP 28915 
 Standard DATUM and FalconLink miners share one XBT port, key and payout window.
 Enabling ESF does not change the primary port or split the primary rewards.
 Only participating gateways submit work to the ESF window. The retired pinned XBT
-merged preset upgrades automatically at startup. Check **Pool link → ESF merged** for the child height and
-share counts. If ESF is unavailable, the primary continues alone. Each chain uses its own
+merged preset upgrades automatically at startup. Check **Pool link → Merged mining** for the child height and
+share counts. **Active** means the current primary job includes live ESF work.
+**Waiting** means ESF is enabled but no matching job is ready. **Off** means ESF is disabled. If ESF is unavailable, the primary continues alone. Each chain uses its own
 rolling work window, block reward and 1% fee. The dashboard payout list covers the
 primary job; check the ESF FalconLink pool view for ESF payouts.
 

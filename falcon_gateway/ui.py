@@ -239,11 +239,12 @@ async def dashboard(controller, port):
     async def stats(request):
         g = controller.gateway
         j = g.jobs.get(g.index)
+        aux = g.aux_link.current() if g.aux_link else None
         return web.json_response(
             dict(
                 version=__version__,
                 merged=bool(g.aux_wallet),
-                aux_height=j.aux.height if j and j.aux and g.aux_link and g.aux_link.current() else None,
+                aux_height=aux.height if aux and j and j.aux and j.aux.height == aux.height and j.aux.commitments == aux.commitments else None,
                 aux_accepted=g.aux_link.accepted if g.aux_link else 0,
                 aux_rejected=g.aux_link.rejected if g.aux_link else 0,
                 locked=bool(g.cfg.get("settings_lock")),
