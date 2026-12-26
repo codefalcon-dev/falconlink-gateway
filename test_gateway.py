@@ -33,11 +33,15 @@ class GatewayTests(unittest.IsolatedAsyncioTestCase):
         for bad in (dict(coin="xbt"), dict(esf_address=form["wallet"]), dict(pool_port=1234)):
             with self.assertRaises(ValueError):
                 updated(config, {**form, **bad})
-        from falcon_gateway.ui import XBT_MERGED
-        with self.assertRaises(ValueError):
-            updated(config, {**form, **POOL_PRESETS["xbt"], "coin":"xbt"})
-        merged = updated(config, {**form, **XBT_MERGED, "coin":"xbt"})
+        from falcon_gateway.ui import LEGACY_XBT_MERGED
+        merged = updated(config, {**form, **POOL_PRESETS["xbt"], "coin":"xbt"})
         self.assertEqual(Gateway(merged).aux_wallet, form["esf_address"])
+        old = dict(merged, falconlink=dict(LEGACY_XBT_MERGED, pool_host="192.168.1.2"))
+        self.assertEqual(Gateway(old).cfg["falconlink"], dict(POOL_PRESETS["xbt"], pool_host="192.168.1.2"))
+        self.assertEqual(old["falconlink"]["pool_port"], 28919)
+        old["falconlink"]["pool_pubkey"] = "00"*64
+        with self.assertRaises(ValueError):
+            Gateway(old)
         form.pop("esf_address")
         self.assertFalse(Gateway(updated(config, form)).aux_wallet)
 

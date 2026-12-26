@@ -69,7 +69,7 @@ POOL_PRESETS = {
 }
 
 
-XBT_MERGED = dict(POOL_PRESETS["xbt"], pool_port=28919,
+LEGACY_XBT_MERGED = dict(POOL_PRESETS["xbt"], pool_port=28919,
                   pool_pubkey="d43ea5df347287d2771136abcb714207f465904654f2f27b73d165fd24bd08bdca7b279837208efb685721764d8fa26437522adfe91b558a97b1d6ac252d920e")
 
 def safe_config(cfg):
@@ -88,7 +88,7 @@ def safe_config(cfg):
         listen_addr=cfg["stratum"].get("listen_addr", "127.0.0.1"),
         listen_port=cfg["stratum"]["listen_port"],
         profiles=PROFILES,
-        presets=POOL_PRESETS, xbt_merged=XBT_MERGED,
+        presets=POOL_PRESETS,
         locked=bool(cfg.get("settings_lock")),
         difficulty=max(2048, cfg["stratum"].get("difficulty", 2048)),
         **{k: cfg["falconlink"][k] for k in ("pool_host", "pool_port", "pool_pubkey")},

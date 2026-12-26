@@ -16,9 +16,9 @@
 
 FalconLink-Gateway connects **BLAKE2b** miners to CodeFalcon Pool on **XBT, XBTC and ESF**. Your node chooses transactions. FalconLink-Gateway adds the pool’s payout instructions, checks the candidate with your node and sends work to miners on your LAN. Your ASIC talks to the gateway, not to the public pool port.
 
-![FalconLink-Gateway v0.7.0 showing Settings, 10-minute hashrate, connected clients and block payouts](docs/dashboard-v0.7.0.png)
+![FalconLink-Gateway v0.8.0 showing Settings, 10-minute hashrate, connected clients and block payouts](docs/dashboard-v0.8.0.png)
 
-*FalconLink-Gateway v0.7.0 · BLAKE2b dashboard · optional XBT or XBTC + ESF merged mining, per-miner VarDiff, client stats and verified job details. Test session with illustrative hashrate, wallet payouts and pool fee, not a payment.*
+*FalconLink-Gateway v0.8.0 · BLAKE2b dashboard · optional XBT or XBTC + ESF merged mining, per-miner VarDiff, client stats and verified job details. Test session with illustrative hashrate, wallet payouts and pool fee, not a payment.*
 
 ## Quick start
 
@@ -69,16 +69,17 @@ Each coin has its own port and pinned public key. Switching coins loads the matc
 
 ## XBT or XBTC + ESF merged mining
 
-Use **FalconLink-Gateway v0.7.0 or newer**. This extension is not part of DATUM v1.
+Use **FalconLink-Gateway v0.8.0 or newer**. This extension is not part of DATUM v1.
 In **Settings**, choose **XBT or XBTC**, set the matching local node and primary payout address,
 enable **Merge mine ESF**, enter a separate ESF address and save.
 Keep your ASIC on the local gateway with its primary-chain username. No local ESF node is required.
 
 The gateway builds the primary template locally. The pool builds the ESF child and
-receives the parent proof over a separate pinned link. Allow outbound TCP 28919 (XBT merged) or 28917 (XBTC), plus 28918 (ESF).
-For XBT the checkbox switches the port and pinned key automatically. The merged
-XBT window is separate from standard XBT on 28915. Switching back restores the
-standard preset; outstanding work stays in its original window. Check **Pool link → ESF merged** for the child height and
+receives the parent proof over a separate pinned link. Allow outbound TCP 28915 (XBT) or 28917 (XBTC), plus 28918 (ESF).
+Standard DATUM and FalconLink miners share one XBT port, key and payout window.
+Enabling ESF does not change the primary port or split the primary rewards.
+Only participating gateways submit work to the ESF window. The retired pinned XBT
+merged preset upgrades automatically at startup. Check **Pool link → ESF merged** for the child height and
 share counts. If ESF is unavailable, the primary continues alone. Each chain uses its own
 rolling work window, block reward and 1% fee. The dashboard payout list covers the
 primary job; check the ESF FalconLink pool view for ESF payouts.
@@ -121,7 +122,7 @@ There is no password by default. Set one under **Settings → Settings access** 
 | Browser → gateway | 7152 | Loopback only |
 | ASIC → gateway | 3333 | Trusted LAN only |
 | Gateway → node | Your RPC port | Private network only |
-| Gateway → XBT / XBTC / ESF | 28915 / 28917 / 28918 / 28919 (XBT merged) | Outbound, encrypted |
+| Gateway → XBT / XBTC / ESF | 28915 / 28917 / 28918 | Outbound, encrypted |
 
 Keep the dashboard and RPC private. Do not expose Stratum to unrestricted internet traffic. Settings are stored locally under `~/.falconlink/`; protect the machine and account. The RPC password is not returned by the settings API.
 

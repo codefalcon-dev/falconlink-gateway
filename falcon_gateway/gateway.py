@@ -18,7 +18,7 @@ import requests
 
 from . import __version__, merged
 from .outbox import Outbox, drain
-from .ui import POOL_PRESETS, XBT_MERGED, dashboard, save
+from .ui import POOL_PRESETS, LEGACY_XBT_MERGED, dashboard, save
 from .wire import Channel, check
 from .work import (
     CHECKPOINTS,
@@ -105,11 +105,11 @@ class VarDiff:
 
 
 def merged_enabled(coin, pool):
-    return (coin == "xbtc" or (coin == "xbt" and pool.get("pool_port") == XBT_MERGED["pool_port"])) and reports_enabled(coin, pool)
+    return coin in ("xbt", "xbtc") and reports_enabled(coin, pool)
 
 
 def reports_enabled(coin, pool):
-    preset = XBT_MERGED if coin == "xbt" and pool.get("pool_port") == XBT_MERGED["pool_port"] else POOL_PRESETS.get(coin)
+    preset = POOL_PRESETS.get(coin)
     if not preset or any(pool.get(k) != preset[k] for k in ("pool_port", "pool_pubkey")):
         return False
     host = pool.get("pool_host")
@@ -126,8 +126,14 @@ def reports_enabled(coin, pool):
 
 class Gateway:
     def __init__(self, config):
-        self.cfg = config
         self.coin = config["mining"].get("coin", "xbt").lower()
+        # Upgrade only the retired, pinned CodeFalcon endpoint. Keep LAN routing
+        # and the on-disk config intact so an installation can be rolled back.
+        link = config.get("falconlink", {})
+        keys = ("pool_port", "pool_pubkey")
+        if self.coin == "xbt" and all(link.get(k) == LEGACY_XBT_MERGED[k] for k in keys):
+            config = dict(config, falconlink={**link, **{k: POOL_PRESETS["xbt"][k] for k in keys}})
+        self.cfg = config
         self.blake = PROFILES[self.coin] == "BLAKE2b"
         self.miner_tag = config["mining"].get("miner_tag", "FalconLink")
         check(re.fullmatch(r"[ -~]{0,32}", self.miner_tag))
@@ -361,7 +367,7 @@ class Gateway:
                         requests.post,
                         "https://pool.codefalcon.dev/stats/?page=falcon-report",
                         json={
-                            "coin": "xbt-merged" if self.coin == "xbt" and self.aux_wallet else self.coin,
+                            "coin": self.coin,
                             "clients": clients[i : i + 32],
                             "miner_tag": self.miner_tag,
                         },

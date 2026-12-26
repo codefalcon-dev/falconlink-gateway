@@ -126,13 +126,7 @@ function showAux(){
  el('auxWallet').hidden=fields.esf_address.disabled=!enabled;
  fields.esf_address.required=enabled;
 }
-el('auxEnabled').onchange=()=>{
- showAux();
- if(fields.coin.value==='xbt'){
-  const preset=el('auxEnabled').checked?original.xbt_merged:original.presets.xbt;
-  for(const k of ['pool_port','pool_pubkey'])fields[k].value=preset[k];
- }
-};
+el('auxEnabled').onchange=showAux;
 function selectCoin(){
  const same=fields.coin.value===original.coin;
  const preset=original.presets[fields.coin.value];
