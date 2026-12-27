@@ -79,8 +79,8 @@ async function refresh(){
   el('mergeStatus').textContent=!d.merged?'Off':active?'● Active':'● Waiting';
   el('mergeStatus').className=!d.merged?'off':active?'up':'';
   el('auxState').textContent=!d.merged?'Enable ESF in Settings':active
-   ?d.coin+' + ESF · #'+n(d.aux_height)+' · '+n(d.aux_accepted)+' accepted · '+n(d.aux_rejected)+' rejected'
-   :d.online?'Waiting for ESF work · '+d.coin+' only':'Waiting for a pool job';
+   ?d.coin+' + ESF · Local node #'+n(d.aux_height)+' · '+n(d.aux_accepted)+' accepted · '+n(d.aux_rejected)+' rejected'
+   :!d.aux_local?'Set ESF node in Settings':d.online?(d.aux_status||'Waiting for ESF work')+' · '+d.coin+' only':'Waiting for a pool job';
   el('secondary').textContent=d.miner_tag||'—';
   el('effective').textContent=d.difficulty?.toLocaleString()||'Waiting for work';
   el('floor').textContent='Requested: '+d.requested.toLocaleString()+' · Pool minimum: '+(d.minimum?.toLocaleString()||'—');
@@ -131,8 +131,14 @@ const names={xbt:'Bitcoin Knots',xbtc:'Bitcoin Knots Cash',esf:'ElevenSeventyFiv
 function showAux(){
  const enabled=fields.coin.value!=='esf'&&el('auxEnabled').checked;
  el('auxOption').hidden=fields.coin.value==='esf';
- el('auxWallet').hidden=fields.esf_address.disabled=!enabled;
- fields.esf_address.required=enabled;
+ for(const item of form.querySelectorAll('[data-aux]')){
+  item.hidden=!enabled;
+  const input=item.querySelector('input');
+  if(input){
+   input.disabled=!enabled;
+   input.required=enabled&&(input.type!=='password'||!original.esf_rpcurl);
+  }
+ }
 }
 el('auxEnabled').onchange=showAux;
 function selectCoin(){

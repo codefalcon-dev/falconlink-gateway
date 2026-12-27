@@ -33,6 +33,40 @@ class GatewayTests(unittest.IsolatedAsyncioTestCase):
             channel.frame = AsyncMock()
             self.assertIs(await channel.accept(server), drs)
 
+    async def test_many_workers_one_address(self):
+        from contextlib import ExitStack
+        import json
+        wallet = "1BoatSLRHtKNngkdXEeobR76b53LETtpyT"
+        other = "1BitcoinEaterAddressDontSendf59kuE"
+        g = Gateway(dict(mining=dict(coin="xbt", pool_address=wallet)))
+        server = await asyncio.start_server(g.miner, "127.0.0.1", 0)
+        self.addCleanup(server.close)
+        with ExitStack() as clients:
+            async def login(name):
+                reader, writer = await asyncio.open_connection(*server.sockets[0].getsockname())
+                clients.callback(writer.close)
+                for i, (method, params) in enumerate([("subscribe", []), ("authorize", [name, "x"])]):
+                    writer.write(json.dumps(dict(method="mining."+method, id=i, params=params)).encode()+b"\n")
+                    result = json.loads(await asyncio.wait_for(reader.readline(), 2))["result"]
+                return result
+
+            self.assertEqual(await asyncio.gather(login(wallet+".one"), login(wallet+".two"),
+                                                  login(other+".three")), [True, True, False])
+            self.assertCountEqual(g.workers.values(), ["one", "two"])
+
+    def test_local_esf_rejects_invalid_templates_and_splits(self):
+        from falcon_gateway import local_esf
+        tip = dict(TEMPLATE, mintime=TEMPLATE["curtime"]-1,
+                   default_witness_commitment="6a24aa21a9ed"+"ab"*32)
+        packet = local_esf.offer(tip)
+        for invalid in (packet[:-1], packet+b"x", packet[:1]+bytes(32)+packet[33:]):
+            with self.assertRaises(ValueError):
+                local_esf.read_offer(invalid, tip)
+        value = tip["coinbasevalue"]
+        split = local_esf.assignment(bytes(32), bytes(32), [(value, CONFIG[0])])
+        with self.assertRaises(ValueError):
+            local_esf.read_assignment(split, value)
+
     def test_optional_merged_settings(self):
         import json
         from pathlib import Path
@@ -41,6 +75,14 @@ class GatewayTests(unittest.IsolatedAsyncioTestCase):
         form = safe_config(config)
         form.update(POOL_PRESETS["xbtc"], coin="xbtc", wallet="1BoatSLRHtKNngkdXEeobR76b53LETtpyT",
                     rpcpassword="example", esf_address="MXL56V3SGKVq6ajPT17P5kP56R4PgXQdqJ")
+        with self.assertRaises(ValueError):
+            updated(config, form)
+        form.update(esf_rpcurl="http://127.0.0.1:18482", esf_rpcuser="test", esf_rpcpassword="secret")
+        saved = updated(config, form)
+        self.assertNotIn("secret", str(safe_config(saved)))
+        self.assertEqual(updated(saved, safe_config(saved))["esf_node"], saved["esf_node"])
+        with self.assertRaises(ValueError):
+            updated(saved, dict(safe_config(saved), esf_rpcurl="http://127.0.0.1:18483"))
         self.assertEqual(Gateway(updated(config, form)).aux_wallet, form["esf_address"])
         for bad in (dict(coin="xbt"), dict(esf_address=form["wallet"]), dict(pool_port=1234)):
             with self.assertRaises(ValueError):

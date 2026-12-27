@@ -4,6 +4,8 @@ import logging
 import time
 from dataclasses import dataclass
 
+from . import local_esf
+from .work import GENESIS, rules
 from .wire import Channel, check
 from .work import Cursor, counted, parse_config
 
@@ -16,6 +18,7 @@ class Auxiliary:
     target: int
     commitments: dict
     received: float
+    child: object = None
 
     @classmethod
     def parse(cls, packet):
@@ -33,12 +36,27 @@ class Link:
         self.gateway, self.wallet, self.endpoint = gateway, wallet, endpoint
         self.work = self.queue = None
         self.accepted = self.rejected = 0
+        self.status = "Connecting to ESF pool"
 
     def current(self):
         if self.work and time.monotonic() - self.work.received < 35:
             return self.work
 
-    def submit(self, job, header, worker):
+    async def rpc(self, method, *params):
+        return await asyncio.to_thread(self.gateway.rpc, method, *params, section="esf_node")
+
+    async def broadcast(self, block):
+        try:
+            result = await self.rpc("submitblock", block.hex())
+            if result not in (None, "duplicate"):
+                log.warning("Local ESF node declined candidate: %s", result)
+        except Exception as exc:
+            log.warning("Local ESF broadcast failed (%s); pool submits independently", type(exc).__name__)
+
+    def submit(self, job, header, worker, proof=None):
+        if job.aux and job.aux.child and proof is not None and proof <= job.aux.child.target:
+            _, child_header, child = local_esf.variant(job.aux.child, job.exp)
+            asyncio.create_task(self.broadcast(child.block(child_header + header)))
         if self.queue is None or not job.aux:
             return
         packet = bytes([103, job.exp]) + header + worker.encode("ascii")[:64]
@@ -52,6 +70,38 @@ class Link:
         while True:
             await channel.send(await self.queue.get())
 
+    async def templates(self, config):
+        self.status = "Check ESF RPC and network"
+        check(await self.rpc("getblockhash", 0) == GENESIS["esf"])
+        fee, pool, label, floor = config
+        if self.gateway.miner_tag:
+            label += b"\x0f" + self.gateway.miner_tag.encode("ascii")
+        while True:
+            self.status = "Waiting for synced ESF node"
+            t = await self.rpc("getblocktemplate", {"rules": rules("esf")})
+            self.status = "Waiting for pool allocation"
+            self.queue.put_nowait(local_esf.offer(t))
+            reply = await asyncio.wait_for(self.assignments.get(), 12)
+            if reply == b"\x6c":
+                self.status = "ESF chain tips differ"
+                self.work = None
+                self.gateway.refresh.set()
+                await asyncio.sleep(2)
+                continue
+            ticket, expected, outputs = local_esf.read_assignment(reply, t["coinbasevalue"])
+            base = local_esf.child(t, (fee, pool, label, floor), outputs, ticket)
+            self.status = "Validating ESF template"
+            check(local_esf.variant(base, floor)[0] == expected)
+            check(await self.rpc("getblocktemplate", local_esf.proposal(base)) is None)
+            commitments = {e: local_esf.variant(base, e)[0] for e in range(floor, 53)}
+            self.work = Auxiliary(t["height"], int(t["target"], 16), commitments, time.monotonic(), base)
+            self.gateway.refresh.set()
+            self.status = "Waiting for primary job"
+            for _ in range(7):
+                await asyncio.sleep(2)
+                if await self.rpc("getbestblockhash") != t["previousblockhash"]:
+                    break
+
     async def receive(self, channel):
         while True:
             cmd, data = await asyncio.wait_for(channel.receive(), 30)
@@ -63,30 +113,33 @@ class Link:
             elif data == b"\x68\x00":
                 self.rejected += 1
             else:
-                self.work = Auxiliary.parse(data)
-                self.gateway.refresh.set()
+                check(data[:1] == b"\x6b" or data == b"\x6c")
+                self.assignments.put_nowait(data)
 
     async def run(self):
         while True:
             writer = None
             try:
+                self.status = "Connecting to ESF pool"
                 async with asyncio.timeout(10):
                     reader, writer = await asyncio.open_connection(
                         self.endpoint["pool_host"], self.endpoint["pool_port"])
                     channel = Channel(reader, writer)
                     hello = await channel.connect(bytes.fromhex(self.endpoint["pool_pubkey"]))
-                    check(hello.startswith("FalconLink/1 esf ") and "aux1" in hello.split()[2:])
+                    check(hello.startswith("FalconLink/1 esf ") and "aux2" in hello.split()[2:])
                     cmd, config = await channel.receive()
                     check(cmd == 5 and parse_config(config)[3] <= self.gateway.settings[3])
-                    await channel.send(b"\x65" + counted(self.gateway.coin.encode("ascii"))
+                    await channel.send(b"\x69" + counted(self.gateway.coin.encode("ascii"))
                                        + counted(self.wallet.encode("ascii"))
                                        + self.gateway.miner_tag.encode("ascii"))
+                self.assignments = asyncio.Queue(1)
                 self.queue = asyncio.Queue(256)
                 async with asyncio.TaskGroup() as group:
+                    group.create_task(self.templates(parse_config(config)))
                     group.create_task(self.send(channel))
                     group.create_task(self.receive(channel))
             except Exception as exc:
-                log.warning("ESF unavailable (%s); continuing primary mining", type(exc).__name__)
+                log.warning("ESF unavailable: %s (%s); continuing primary mining", self.status, type(exc).__name__)
             finally:
                 if writer:
                     writer.close()

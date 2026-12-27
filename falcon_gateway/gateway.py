@@ -199,8 +199,8 @@ class Gateway:
             ):
                 return
 
-    def rpc(self, method, *params):
-        node = self.cfg["bitcoind"]
+    def rpc(self, method, *params, section="bitcoind"):
+        node = self.cfg[section]
         response = requests.post(
             node["rpcurl"],
             auth=(node["rpcuser"], node["rpcpassword"]),
@@ -430,7 +430,7 @@ class Gateway:
                         logger.error("Winning share persistence failed (%s); submitting live", type(exc).__name__)
                 asyncio.create_task(self.broadcast(job, header, extra))
             if self.aux_link and job.aux:
-                self.aux_link.submit(job, header, user.partition(".")[2])
+                self.aux_link.submit(job, header, user.partition(".")[2], proof)
             await self.channel.send(packet)
             self.counters["submitted"] += 1
             try:
@@ -629,7 +629,7 @@ class Gateway:
             )
             self.new_payouts = asyncio.Event()
             async with asyncio.TaskGroup() as tasks:
-                if self.aux_wallet and self.native and "aux1" in motd.split()[2:]:
+                if self.aux_wallet and self.cfg.get("esf_node") and self.native and "aux1" in motd.split()[2:]:
                     endpoint = dict(POOL_PRESETS["esf"], pool_host=pool["pool_host"])
                     self.aux_link = merged.Link(self, self.aux_wallet, endpoint)
                     tasks.create_task(self.aux_link.run())

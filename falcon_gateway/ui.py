@@ -72,18 +72,26 @@ POOL_PRESETS = {
 LEGACY_XBT_MERGED = dict(POOL_PRESETS["xbt"], pool_port=28919,
                   pool_pubkey="d43ea5df347287d2771136abcb714207f465904654f2f27b73d165fd24bd08bdca7b279837208efb685721764d8fa26437522adfe91b558a97b1d6ac252d920e")
 
-def safe_config(cfg):
-    node = cfg["bitcoind"]
-    url = urlsplit(node["rpcurl"])
+def public_rpc_url(value):
+    if not value:
+        return ""
+    url = urlsplit(value)
     host = url.hostname or ""
     if ":" in host:
         host = f"[{host}]"
+    return f"{url.scheme}://{host}" + (f":{url.port}" if url.port else "")
+
+
+def safe_config(cfg):
+    node = cfg["bitcoind"]
     return dict(
         coin=cfg["mining"].get("coin", "xbt"),
         wallet=cfg["mining"]["pool_address"],
+        esf_rpcurl=public_rpc_url(cfg.get("esf_node", {}).get("rpcurl", "")),
+        esf_rpcuser=cfg.get("esf_node", {}).get("rpcuser", ""),
         esf_address=cfg["mining"].get("esf_address", ""),
         miner_tag=cfg["mining"].get("miner_tag", "FalconLink"),
-        rpcurl=f"{url.scheme}://{host}" + (f":{url.port}" if url.port else ""),
+        rpcurl=public_rpc_url(node["rpcurl"]),
         rpcuser=node["rpcuser"],
         listen_addr=cfg["stratum"].get("listen_addr", "127.0.0.1"),
         listen_port=cfg["stratum"]["listen_port"],
@@ -95,11 +103,8 @@ def safe_config(cfg):
     )
 
 
-def updated(old, fields):
-    cfg = copy.deepcopy(old)
-    coin = fields["coin"]
-    check(coin in PROFILES and re.fullmatch("[A-Za-z0-9:]{25,100}", fields["wallet"]))
-    node = cfg["bitcoind"]
+def node_settings(old, fields):
+    node = dict(old)
     url = urlsplit(fields["rpcurl"])
     check(
         url.scheme in ("http", "https")
@@ -112,13 +117,21 @@ def updated(old, fields):
     )
     if not fields.get("rpcpassword"):
         check(
-            node["rpcurl"].rstrip("/") == fields["rpcurl"].rstrip("/")
+            node.get("rpcurl", "").rstrip("/") == fields["rpcurl"].rstrip("/")
             and node["rpcuser"] == fields["rpcuser"]
             and node["rpcpassword"]
         )
     else:
         node["rpcpassword"] = fields["rpcpassword"]
     node.update(rpcurl=fields["rpcurl"], rpcuser=fields["rpcuser"])
+    return node
+
+
+def updated(old, fields):
+    cfg = copy.deepcopy(old)
+    coin = fields["coin"]
+    check(coin in PROFILES and re.fullmatch("[A-Za-z0-9:]{25,100}", fields["wallet"]))
+    cfg["bitcoind"] = node_settings(cfg["bitcoind"], fields)
     ip = ipaddress.ip_address(fields["listen_addr"])
     check(
         ip.version == 4
@@ -169,6 +182,13 @@ def updated(old, fields):
         check(merged_enabled(coin, cfg["falconlink"]))
         check(re.fullmatch(r"(?:esf1[a-z0-9]{22,86}|[MN][a-zA-Z0-9]{25,34})", aux))
         cfg["mining"]["esf_address"] = aux
+        check(fields.get("esf_rpcuser", "").strip())
+        cfg["esf_node"] = node_settings(old.get("esf_node", {}), {
+            key: fields.get("esf_" + key, "") for key in ("rpcurl", "rpcuser", "rpcpassword")
+        })
+        check(cfg["esf_node"]["rpcurl"].rstrip("/") != cfg["bitcoind"]["rpcurl"].rstrip("/"))
+    else:
+        cfg.pop("esf_node", None)
     return cfg
 
 
@@ -244,6 +264,8 @@ async def dashboard(controller, port):
             dict(
                 version=__version__,
                 merged=bool(g.aux_wallet),
+                aux_local=bool(g.cfg.get("esf_node")),
+                aux_status=g.aux_link.status if g.aux_link else None,
                 aux_height=aux.height if aux and j and j.aux and j.aux.height == aux.height and j.aux.commitments == aux.commitments else None,
                 aux_accepted=g.aux_link.accepted if g.aux_link else 0,
                 aux_rejected=g.aux_link.rejected if g.aux_link else 0,

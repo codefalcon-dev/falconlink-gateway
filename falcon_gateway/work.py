@@ -111,7 +111,7 @@ def block_bytes(header, coinbase, transactions, witness):
 
 
 class Job:
-    def __init__(self, t, cfg, allocation, index, ticket=b"", aux=None):
+    def __init__(self, t, cfg, allocation, index, ticket=b"", aux=None, *, salt=None):
         self.aux = aux
         fee, pool, label, self.exp = cfg
         self.index, self.t = index, t
@@ -136,7 +136,9 @@ class Job:
         self.ticket = ticket
         binding = counted(digest(ticket)[:12]) if ticket else b""
         script = height_push(t["height"]) + binding + counted(label + b"\0")
-        suffix = b"\x07\xff" + token_bytes(2) + pool + b"\x0e" + token_bytes(2)
+        salt = token_bytes(4) if salt is None else salt
+        check(len(salt) == 4)
+        suffix = b"\x07\xff" + salt[:2] + pool + b"\x0e" + salt[2:]
         check(len(script + suffix) + 12 <= 100)
         self.b1 = (
             u32(1)

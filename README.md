@@ -16,9 +16,9 @@
 
 FalconLink-Gateway connects **BLAKE2b** miners to CodeFalcon Pool on **XBT, XBTC and ESF**. Your node chooses transactions. FalconLink-Gateway adds the pool’s payout instructions, checks the candidate with your node and sends work to miners on your LAN. Your ASIC talks to the gateway, not to the public pool port.
 
-![FalconLink-Gateway v0.8.1 showing Settings, 10-minute hashrate, connected clients and block payouts](docs/dashboard-v0.8.1.png)
+![FalconLink-Gateway v0.9.0 showing Settings, 10-minute hashrate, connected clients and block payouts](docs/dashboard-v0.9.0.png)
 
-*FalconLink-Gateway v0.8.1 · BLAKE2b dashboard · live merged mining status under Pool link, per-miner VarDiff, client stats and verified job details. Test session with illustrative hashrate, wallet payouts and pool fee, not a payment.*
+*FalconLink-Gateway v0.9.0 · BLAKE2b dashboard · local ESF node and merged mining status under Pool link, per-miner VarDiff, client stats and verified job details. Test session with illustrative hashrate, wallet payouts and pool fee, not a payment.*
 
 ## Quick start
 
@@ -65,17 +65,23 @@ Use a BLAKE2b miner that supports Siacoin Stratum with v2 headers. Point the min
 | **XBTC** | Bitcoin Knots Cash | `falconlink.codefalcon.dev:28917` |
 | **ESF** | ElevenSeventyFive | `falconlink.codefalcon.dev:28918` |
 
+**One payout address per coin per gateway.** Multiple miners can connect simultaneously with the same address and distinct worker names (for example, `ADDRESS.rig01` and `ADDRESS.rig02`). Other wallet addresses are rejected. The separate ESF address is configured only in Settings. This is not access control: keep the miner port on a trusted network.
+
 Each coin has its own port and pinned public key. Switching coins loads the matching pool preset and clears the payout address. Enter an address for the new coin before reconnecting. The gateway does not fall back to solo mining.
 
 ## XBT or XBTC + ESF merged mining
 
-Use **FalconLink-Gateway v0.8.0 or newer**. This extension is not part of DATUM v1.
-In **Settings**, choose **XBT or XBTC**, set the matching local node and primary payout address,
-enable **Merge mine ESF**, enter a separate ESF address and save.
-Keep your ASIC on the local gateway with its primary-chain username. No local ESF node is required.
+**Version 0.9.0 requires a synced ESF node for merged mining.** This extension is not part of DATUM v1.
+Upgrading from 0.8.x? Until you enter ESF RPC settings, your primary chain continues alone.
 
-The gateway builds the primary template locally. The pool builds the ESF child and
-receives the parent proof over a separate pinned link. Allow outbound TCP 28915 (XBT) or 28917 (XBTC), plus 28918 (ESF).
+1. Sync your primary node and a separate ElevenSeventyFive mainnet node. No ESF wallet is needed on the node.
+2. In **Settings**, select **XBT** or **XBTC** and configure your primary node and payout address.
+3. Enable **Merge mine ESF**, enter your ESF payout address and the separate ESF RPC URL, username and password. Choose **Save & connect**. Keep both RPC endpoints private.
+4. Leave your ASIC on the gateway with its primary-chain username. Check **Pool link** for the local ESF height and accepted shares.
+
+The ESF node needs `getblockhash`, `getbestblockhash`, `getblocktemplate` (including proposal mode) and `submitblock`.
+With `aux2`, your node selects the ESF transactions. The gateway sends the template to the pool for independent validation and the rolling payout split. Both sides reconstruct the child and compare commitments before mining. Both submit winning blocks independently. The gateway never falls back to a pool-selected ESF template. Allow outbound TCP 28915 (XBT) or 28917 (XBTC), plus 28918 (ESF).
+
 Standard DATUM and FalconLink miners share one XBT port, key and payout window.
 Enabling ESF does not change the primary port or split the primary rewards.
 Only participating gateways submit work to the ESF window. The retired pinned XBT

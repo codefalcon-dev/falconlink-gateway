@@ -25,7 +25,7 @@
 <aside><div class=bar><h2><b>//</b> Miner setup</h2><small id=scope></small></div>
 <dl><dt>Stratum URL</dt><dd><button class=copy id=endpoint></button></dd>
 <dt>Username</dt><dd><button class=copy id=username></button></dd>
-<dt>Password</dt><dd>x</dd></dl><div class=note id=lan></div><div class=note id=attempt></div></aside>
+<dt>Password</dt><dd>x</dd></dl><div class=note>One payout address per coin. Use a different worker name for each miner.</div><div class=note id=lan></div><div class=note id=attempt></div></aside>
 <aside><div class=bar><h2><b>//</b> Pool link</h2><small id=linkstate></small></div>
 <dl><dt>Pool</dt><dd id=upstream></dd><dt>Coinbase tag</dt><dd id=tag></dd>
 <dt>Secondary / Miner Tag</dt><dd id=secondary></dd><dt>Initial / minimum</dt><dd id=effective></dd></dl><div class=note id=floor></div>
@@ -58,11 +58,17 @@
 <label class=wide>Payout address<input name=wallet required minlength=25 maxlength=100 placeholder="Your wallet address"></label>
 </fieldset>
 <fieldset><legend>02 / Your node</legend>
-<label id=auxOption class=wide hidden><input type=checkbox id=auxEnabled> Merge mine ESF</label>
-<label id=auxWallet class=wide hidden>ESF payout address<input name=esf_address minlength=25 maxlength=90 placeholder="esf1…"><span>Independent ESF rolling payouts · 1% fee. Primary mining continues if ESF is unavailable. Standard and merged miners share the primary payout window. Only merged work earns ESF here.</span></label>
 <label class=wide>RPC URL<input name=rpcurl type=url required></label>
 <label>RPC user<input name=rpcuser required></label>
 <label>RPC password<input type=password name=rpcpassword autocomplete=new-password placeholder="Leave blank to keep"></label>
+</fieldset>
+<fieldset id=auxOption hidden><legend>ESF / Merged mining</legend>
+<label class=wide><input type=checkbox id=auxEnabled> Merge mine ESF with your own node</label>
+<label class=wide data-aux>ESF payout address<input name=esf_address minlength=25 maxlength=90 placeholder="esf1…"></label>
+<label class=wide data-aux>ESF RPC URL<input name=esf_rpcurl type=url placeholder="http://127.0.0.1:PORT"></label>
+<label data-aux>ESF RPC user<input name=esf_rpcuser></label>
+<label data-aux>ESF RPC password<input type=password name=esf_rpcpassword autocomplete=new-password placeholder="Leave blank to keep"></label>
+<div class="wide note" data-aux>Your synced ESF node selects transactions and submits blocks. If disconnected, primary mining continues without ESF. Separate payouts · 1% fee.</div>
 </fieldset>
 <fieldset><legend>03 / Miner connection</legend>
 <label>Gateway LAN IP<input name=listen_addr required></label>
