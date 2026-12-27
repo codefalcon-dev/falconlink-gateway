@@ -307,6 +307,21 @@ class AlgorithmTests(unittest.TestCase):
         self.assertAlmostEqual((1 << 256) / target * 21 / 600 / 1e6, 150.326149, places=5)
         self.assertEqual(share_unit("xbt"), 1 << 224)
 
+    def test_fjar_commitment_does_not_enable_witness(self):
+        from falcon_gateway.work import ClassicJob, digest
+        commitment = "6a24aa21a9ed" + "ab" * 32
+        template = dict(TEMPLATE, version=0x20001000, default_witness_commitment=commitment)
+        for coin in ("fjar", "btc"):
+            job = ClassicJob(template, CONFIG, (1, []), 3, coin)
+            extra = bytes(range(12))
+            _, header = job.proof(extra, bytes(4), bytes(4))
+            raw = job.block(header, extra)[81:]
+            self.assertIn(bytes.fromhex(commitment), raw)
+            self.assertEqual(raw[4:6] == bytes([0, 1]), coin == "btc")
+            if coin == "fjar":
+                self.assertEqual(raw, job.b1 + extra + job.b2)
+                self.assertEqual(digest(raw), header[36:68])
+
     def test_classic_headers(self):
         from hashlib import sha3_256, sha256
 

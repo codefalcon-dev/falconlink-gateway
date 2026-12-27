@@ -97,8 +97,10 @@ def height_push(height):
     return counted(height.to_bytes(height.bit_length() // 8 + 1, "little"))
 
 
-def block_bytes(header, coinbase, transactions, witness):
-    if witness:
+def block_bytes(header, coinbase, transactions, witness, *, coin=None):
+    # FJAR templates may include a commitment output even though peers reject
+    # witness serialization. Keep the output (and hence the mined txid) intact.
+    if witness and coin != "fjar":
         coinbase = (
             coinbase[:4]
             + b"\0\1"
@@ -421,6 +423,7 @@ class ClassicJob(Job):
             self.b1 + extra + self.b2,
             self.txs,
             self.t.get("default_witness_commitment"),
+            coin=self.coin,
         )
 
     def share(self, username, extra, clock, nonce, block):
