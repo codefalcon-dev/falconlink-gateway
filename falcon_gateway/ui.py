@@ -124,7 +124,7 @@ def safe_config(cfg):
         presets=POOL_PRESETS,
         surge_ports=SURGE_PORTS,
         locked=bool(cfg.get("settings_lock")),
-        difficulty=cfg["stratum"].get("difficulty", 524288) if cfg["mining"].get("coin") == "fjar" else max(2048, cfg["stratum"].get("difficulty", 2048)),
+        difficulty=cfg["stratum"].get("difficulty", 1) if cfg["mining"].get("coin") == "fjar" else max(2048, cfg["stratum"].get("difficulty", 2048)),
         **{k: cfg["falconlink"][k] for k in ("pool_host", "pool_port", "pool_pubkey")},
     )
 
@@ -185,7 +185,7 @@ def updated(old, fields):
     }
     cfg["stratum"] = {"listen_addr": str(ip), "listen_port": int(fields["listen_port"])}
     minimum = 1 if coin == "fjar" else 2048
-    difficulty = int(fields.get("difficulty", 524288 if coin == "fjar" else minimum))
+    difficulty = int(fields.get("difficulty", minimum))
     check(minimum <= difficulty <= 2**52 and not difficulty & (difficulty - 1))
     cfg["stratum"]["difficulty"] = difficulty
     password = fields.get("new_password", "")

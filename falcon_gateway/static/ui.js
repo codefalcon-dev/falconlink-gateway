@@ -193,7 +193,7 @@ function selectCoin(){
  el('algorithm').textContent=original.profiles[fields.coin.value];
  fields.difficulty.replaceChildren();
  for(let n=minimum;n<=2**52;n*=2)fields.difficulty.add(new Option(n.toLocaleString('en-US'),n));
- fields.difficulty.value=same?original.difficulty:(fjar?524288:minimum);
+ fields.difficulty.value=same?original.difficulty:minimum;
  el('diffLabel').textContent=fjar?'Fixed difficulty · FJAR units':'VarDiff · initial / minimum difficulty';
  fields.wallet.placeholder=fjar?'FJAR CashAddr or CodeQuantum':'Payout address';
  const preset=original.presets[fields.coin.value];

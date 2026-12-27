@@ -178,7 +178,7 @@ class Gateway:
         self.pool_config = None
         self.addresses = {}
         self.esf_addresses = {}
-        self.difficulty = config.get("stratum", {}).get("difficulty", 524288 if self.coin == "fjar" else 2048)
+        self.difficulty = config.get("stratum", {}).get("difficulty", 1 if self.coin == "fjar" else 2048)
         check(
             type(self.difficulty) is int
             and 1 <= self.difficulty <= 2**52

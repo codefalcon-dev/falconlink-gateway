@@ -327,6 +327,24 @@ class AlgorithmTests(unittest.TestCase):
 
 
 class SettingsTests(unittest.TestCase):
+    def test_fjar_default_difficulty(self):
+        import json
+        from pathlib import Path
+        from falcon_gateway.gateway import Gateway
+        from falcon_gateway.ui import POOL_PRESETS, safe_config, updated
+
+        cfg = json.loads(Path("falcon_gateway/defaults.txt").read_text())
+        cfg["bitcoind"]["rpcpassword"] = "local-test"
+        cfg["stratum"].pop("difficulty")
+        self.assertEqual(safe_config(cfg)["difficulty"], 2048)
+        cfg["mining"].update(coin="fjar", pool_address="fjarcode:zvqqzqsrqszsvpcgpy9qkrqdpc83qygjzv2p29shrqv35xcur50p7vef4ullh")
+        cfg["falconlink"] = POOL_PRESETS["fjar"].copy()
+        self.assertEqual(Gateway(cfg).difficulty, 1)
+        form = safe_config(cfg)
+        self.assertEqual(form.pop("difficulty"), 1)
+        self.assertEqual(updated(cfg, form)["stratum"]["difficulty"], 1)
+        self.assertEqual(Gateway(updated(cfg, dict(form, difficulty=8))).difficulty, 8)
+
     def test_saved_secret_does_not_follow_another_host(self):
         import json
         from pathlib import Path

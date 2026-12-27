@@ -16,12 +16,12 @@
 
 FalconLink-Gateway connects **BLAKE2b** miners on **XBT, XBTC and ESF** and **SHA3-256T** miners on **FJAR** to CodeFalcon Pool. Your node chooses transactions. FalconLink-Gateway adds the pool’s payout instructions, checks the candidate with your node and sends work to miners on your LAN. Your ASIC talks to the gateway, not to the public pool port.
 
-![FalconLink-Gateway v0.14.0 showing Settings, 10-minute hashrate, connected clients and block payouts](docs/dashboard-v0.14.0.png)
+![FalconLink-Gateway v0.14.1 showing Settings, 10-minute hashrate, connected clients and block payouts](docs/dashboard-v0.14.1.png)
 
-*FalconLink-Gateway v0.14.0 · Four primary coins, primary and merged ZMQ status, live client stats and side-by-side XBT and ESF payouts. Example session only, not a payment.*
+*FalconLink-Gateway v0.14.1 · FJAR starts at difficulty 1. Primary and merged ZMQ status, live client stats and side-by-side XBT and ESF payouts. Example session only, not a payment.*
 <details><summary>Settings · FalconLink Surge and automatic port selection</summary>
 
-![FalconLink-Gateway v0.14.0 settings showing XBT Surge on port 28925 with ESF Surge on 28928](docs/settings-v0.14.0.png)
+![FalconLink-Gateway v0.14.1 settings showing XBT Surge on port 28925 with ESF Surge on 28928](docs/settings-v0.14.1.png)
 
 Select a coin and payout plan with the highlighted buttons. Pool connection settings stay visible alongside the optional node notification ports.
 </details>
@@ -85,7 +85,7 @@ Under **Settings**, enter the node’s **ZMQ hashblock port**. The gateway uses 
 
 ## FJAR · SHA3-256T
 
-Use a synced FJARCODE node (pruning is supported). Select **FJAR** and enter your **CashAddr or CodeQuantum** payout address. Use that exact address as your Stratum V1 username, optionally followed by `.worker01`. Connect a SHA3-256T miner to the gateway, not the pool. Fixed difficulty defaults to 524,288 in FJAR wire units. ESF merged mining and DATUM are not available on this route.
+Use a synced FJARCODE node (pruning is supported). Select **FJAR** and enter your **CashAddr or CodeQuantum** payout address. Use that exact address as your Stratum V1 username, optionally followed by `.worker01`. Connect a SHA3-256T miner to the gateway, not the pool. Fixed difficulty defaults to 1 in FJAR wire units. ESF merged mining and DATUM are not available on this route.
 
 ## BLAKE2b coins
 
