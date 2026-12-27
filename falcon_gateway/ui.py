@@ -86,6 +86,7 @@ def safe_config(cfg):
     node = cfg["bitcoind"]
     return dict(
         coin=cfg["mining"].get("coin", "xbt"),
+        payout_mode=cfg["mining"].get("payout_mode", "tides"),
         wallet=cfg["mining"]["pool_address"],
         esf_rpcurl=public_rpc_url(cfg.get("esf_node", {}).get("rpcurl", "")),
         esf_rpcuser=cfg.get("esf_node", {}).get("rpcuser", ""),
@@ -171,7 +172,10 @@ def updated(old, fields):
         cfg.pop("settings_lock", None)
     miner_tag = fields.get("miner_tag", "FalconLink").strip()
     check(re.fullmatch(r"[ -~]{0,32}", miner_tag))
+    mode = fields.get("payout_mode", cfg.get("mining", {}).get("payout_mode", "tides"))
+    check(mode in ("tides", "surge"))
     cfg["mining"] = {
+        "payout_mode": mode,
         "coin": coin,
         "pool_address": fields["wallet"],
         "miner_tag": miner_tag,
@@ -281,6 +285,7 @@ async def dashboard(controller, port):
                 else None,
                 minimum=(1 << g.pool_config[3]) if g.pool_config else None,
                 requested=g.difficulty,
+                payout_mode=g.payout_mode,
                 upstream=g.cfg["falconlink"]["pool_host"]
                 + ":"
                 + str(g.cfg["falconlink"]["pool_port"]),

@@ -135,6 +135,8 @@ class Gateway:
             config = dict(config, falconlink={**link, **{k: POOL_PRESETS["xbt"][k] for k in keys}})
         self.cfg = config
         self.blake = PROFILES[self.coin] == "BLAKE2b"
+        self.payout_mode = config["mining"].get("payout_mode", "tides")
+        check(self.payout_mode in ("tides", "surge"))
         self.miner_tag = config["mining"].get("miner_tag", "FalconLink")
         check(re.fullmatch(r"[ -~]{0,32}", self.miner_tag))
         self.aux_wallet = config["mining"].get("esf_address", "")
@@ -609,7 +611,12 @@ class Gateway:
                 config = parse_config(data)
                 self.native = motd.startswith("FalconLink/1 ")
                 self.recovery = bool(self.outbox and self.native and "replay1" in motd.split()[2:])
-                if self.native:
+                if self.payout_mode == "surge":
+                    # Never silently submit work to another payout plan.
+                    check(self.recovery and motd.split()[1] == self.coin and "surge1" in motd.split()[2:])
+                    await self.channel.send(b"k" + self.wallet.encode("ascii"))
+                    check(await self.channel.receive() == (5, b"lSURGE"))
+                elif self.native:
                     check(motd.split()[1] == self.coin)
                     await self.channel.send((b"\x62" if self.recovery else b"\x60") + self.wallet.encode("ascii"))
                 else:

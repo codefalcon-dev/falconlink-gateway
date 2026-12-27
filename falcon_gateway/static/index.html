@@ -27,7 +27,7 @@
 <dt>Username</dt><dd><button class=copy id=username></button></dd>
 <dt>Password</dt><dd>x</dd></dl><div class=note>One payout address per coin. Use a different worker name for each miner.</div><div class=note id=lan></div><div class=note id=attempt></div></aside>
 <aside><div class=bar><h2><b>//</b> Pool link</h2><small id=linkstate></small></div>
-<dl><dt>Pool</dt><dd id=upstream></dd><dt>Coinbase tag</dt><dd id=tag></dd>
+<dl><dt>Pool</dt><dd id=upstream></dd><dt>Primary payout</dt><dd id=payoutMode></dd><dt>Coinbase tag</dt><dd id=tag></dd>
 <dt>Secondary / Miner Tag</dt><dd id=secondary></dd><dt>Initial / minimum</dt><dd id=effective></dd></dl><div class=note id=floor></div>
 <div id=mergePanel hidden>
 <div class=mergeTitle><strong>Merged mining</strong><small id=mergeStatus role=status></small></div>
@@ -55,6 +55,8 @@
 <fieldset><legend>01 / Mining</legend>
 <label>Algorithm<select id=algo></select></label>
 <label>Coin<select name=coin id=coin></select></label>
+<label class=wide>Primary payout<select name=payout_mode><option value=tides>TIDES · Rolling window</option><option value=surge>Surge · Round rewards</option></select></label>
+<div class="wide note">Surge uses a separate FalconLink round. Merged ESF always uses TIDES.</div>
 <label class=wide>Payout address<input name=wallet required minlength=25 maxlength=100 placeholder="Your wallet address"></label>
 </fieldset>
 <fieldset><legend>02 / <span id=primaryNode></span> node</legend>

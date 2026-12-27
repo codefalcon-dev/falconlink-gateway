@@ -79,6 +79,12 @@ class GatewayTests(unittest.IsolatedAsyncioTestCase):
             updated(config, form)
         form.update(esf_rpcurl="http://127.0.0.1:18482", esf_rpcuser="test", esf_rpcpassword="secret")
         saved = updated(config, form)
+        self.assertEqual(safe_config(saved)["payout_mode"], "tides")
+        surge = updated(saved, dict(safe_config(saved), payout_mode="surge"))
+        self.assertEqual(Gateway(surge).payout_mode, "surge")
+        self.assertEqual(surge["falconlink"], saved["falconlink"])
+        with self.assertRaises(ValueError):
+            updated(saved, dict(safe_config(saved), payout_mode="unknown"))
         self.assertNotIn("secret", str(safe_config(saved)))
         self.assertEqual(updated(saved, safe_config(saved))["esf_node"], saved["esf_node"])
         with self.assertRaises(ValueError):

@@ -16,16 +16,22 @@
 
 FalconLink-Gateway connects **BLAKE2b** miners to CodeFalcon Pool on **XBT, XBTC and ESF**. Your node chooses transactions. FalconLink-Gateway adds the pool’s payout instructions, checks the candidate with your node and sends work to miners on your LAN. Your ASIC talks to the gateway, not to the public pool port.
 
-![FalconLink-Gateway v0.9.1 showing Settings, 10-minute hashrate, connected clients and block payouts](docs/dashboard-v0.9.1.png)
+![FalconLink-Gateway v0.10.0 showing Settings, 10-minute hashrate, connected clients and block payouts](docs/dashboard-v0.10.0.png)
 
-*FalconLink-Gateway v0.9.1 · BLAKE2b dashboard · Settings labels the primary node by coin · local ESF node and merged mining status under Pool link, per-miner VarDiff, client stats and verified job details. Test session with illustrative hashrate, wallet payouts and pool fee, not a payment.*
+*FalconLink-Gateway v0.10.0 · BLAKE2b dashboard · Primary payout selector and live pool link · local ESF node and merged mining status under Pool link, per-miner VarDiff, client stats and verified job details. Test session with illustrative hashrate, wallet payouts and pool fee, not a payment.*
 <details><summary>Settings · Primary node selection</summary>
 
-![FalconLink-Gateway v0.9.1 settings showing the XBT node fields](docs/settings-v0.9.1.png)
+![FalconLink-Gateway v0.10.0 settings showing the XBT node fields](docs/settings-v0.10.0.png)
 
 The RPC heading follows the selected coin: XBT, XBTC or ESF.
 </details>
 
+
+## Decentralized mining · Choose your payout
+
+Your node selects transactions. The gateway builds the block and the pool verifies work and calculates payouts. In **Settings → Primary payout**, choose **TIDES** (default, rolling 8 × difficulty) or **Surge** for XBT, XBTC or ESF. No port or public key change is needed. Surge requires explicit pool confirmation; the gateway will not fall back to TIDES.
+
+Each coin has its own FalconLink Surge round, separate from Stratum. The finder gets 45%, the next two eligible wallets by work get 20% and 12%, and 22% is shared by work. Ties split prizes and unused prizes return to the shared portion. The fee is 1%. With no prior work, the finder receives 99%. Merged ESF remains on TIDES.
 
 ## Quick start
 
@@ -89,13 +95,13 @@ Upgrading from 0.8.x? Until you enter ESF RPC settings, your primary chain conti
 The ESF node needs `getblockhash`, `getbestblockhash`, `getblocktemplate` (including proposal mode) and `submitblock`.
 With `aux2`, your node selects the ESF transactions. The gateway sends the template to the pool for independent validation and the rolling payout split. Both sides reconstruct the child and compare commitments before mining. Both submit winning blocks independently. The gateway never falls back to a pool-selected ESF template. Allow outbound TCP 28915 (XBT) or 28917 (XBTC), plus 28918 (ESF).
 
-Standard DATUM and FalconLink miners share one XBT port, key and payout window.
+Standard DATUM and FalconLink share the XBT port and key. DATUM uses the same rolling window as FalconLink TIDES.
 Enabling ESF does not change the primary port or split the primary rewards.
 Only participating gateways submit work to the ESF window. The retired pinned XBT
 merged preset upgrades automatically at startup. Check **Pool link → Merged mining** for the child height and
 share counts. **Active** means the current primary job includes live ESF work.
 **Waiting** means ESF is enabled but no matching job is ready. **Off** means ESF is disabled. If ESF is unavailable, the primary continues alone. Each chain uses its own
-rolling work window, block reward and 1% fee. The dashboard payout list covers the
+payout plan, block reward and 1% fee. The dashboard payout list covers the
 primary job; check the ESF FalconLink pool view for ESF payouts.
 
 ## Dashboard

@@ -73,6 +73,7 @@ async function refresh(){
   el('linkstate').textContent=d.connected?'● Connected':'Not connected';
   el('linkstate').className=d.connected?'up':'';
   el('upstream').textContent=d.upstream;
+  el('payoutMode').textContent=d.payout_mode==='surge'?'Surge':'TIDES';
   el('tag').textContent=d.tag||'—';
   const active=d.connected && d.online && d.aux_height;
   el('mergePanel').hidden=!['XBT','XBTC'].includes(d.coin);
