@@ -26,6 +26,7 @@ ASSETS = {
     "codefalcon.png",
     "xbt.png",
     "xbtc.png",
+    "fjar.png",
     "esf.png",
     "falcon-night.webp",
     "chakra-bold.ttf",
@@ -54,6 +55,11 @@ def authorized(cfg, encoded):
 
 
 POOL_PRESETS = {
+    "fjar": {
+        "pool_host": "falconlink.codefalcon.dev",
+        "pool_port": 28916,
+        "pool_pubkey": "c8ab0831afcbea16a501237adf841b74783ad6f746caab257170728c5ff9ef56a3d97c8159f9f3f7a99159fefa649c85b4fcd0dcfd941d99672d23299d26f543",
+    },
     "xbt": {
         "pool_host": "falconlink.codefalcon.dev",
         "pool_port": 28915,
@@ -72,7 +78,7 @@ POOL_PRESETS = {
 }
 
 
-SURGE_PORTS = {"xbt": 28925, "xbtc": 28927, "esf": 28928}
+SURGE_PORTS = {"xbt": 28925, "fjar": 28926, "xbtc": 28927, "esf": 28928}
 
 
 def payout_endpoint(coin, mode, link):
@@ -118,7 +124,7 @@ def safe_config(cfg):
         presets=POOL_PRESETS,
         surge_ports=SURGE_PORTS,
         locked=bool(cfg.get("settings_lock")),
-        difficulty=max(2048, cfg["stratum"].get("difficulty", 2048)),
+        difficulty=cfg["stratum"].get("difficulty", 524288) if cfg["mining"].get("coin") == "fjar" else max(2048, cfg["stratum"].get("difficulty", 2048)),
         **{k: cfg["falconlink"][k] for k in ("pool_host", "pool_port", "pool_pubkey")},
     )
 
@@ -178,8 +184,9 @@ def updated(old, fields):
         "pool_pubkey": fields["pool_pubkey"],
     }
     cfg["stratum"] = {"listen_addr": str(ip), "listen_port": int(fields["listen_port"])}
-    difficulty = int(fields.get("difficulty", 2048))
-    check(2048 <= difficulty <= 2**52 and not difficulty & (difficulty - 1))
+    minimum = 1 if coin == "fjar" else 2048
+    difficulty = int(fields.get("difficulty", 524288 if coin == "fjar" else minimum))
+    check(minimum <= difficulty <= 2**52 and not difficulty & (difficulty - 1))
     cfg["stratum"]["difficulty"] = difficulty
     password = fields.get("new_password", "")
     if password:
@@ -251,7 +258,7 @@ def job_info(j, coin):
         "previous": t["previousblockhash"],
         "target": t["target"],
         "witness": t.get("default_witness_commitment"),
-        "difficulty": share_unit(coin) / (j.target + 1),
+        "difficulty": (share_unit("btc") if coin == "fjar" else share_unit(coin)) / (j.target + 1),
         "version": j.version,
         "bits": t["bits"],
         "time": t["curtime"],
@@ -306,7 +313,7 @@ async def dashboard(controller, port):
                 aux_accepted=g.aux_link.accepted if g.aux_link else 0,
                 aux_rejected=g.aux_link.rejected if g.aux_link else 0,
                 locked=bool(g.cfg.get("settings_lock")),
-                miner_tag=g.miner_tag if j and g.blake else None,
+                miner_tag=g.miner_tag if j and (g.blake or g.coin == "fjar") else None,
                 uptime=int(time.monotonic() - STARTED),
                 share_stats=g.share_stats,
                 public_key=g.cfg["falconlink"]["pool_pubkey"],

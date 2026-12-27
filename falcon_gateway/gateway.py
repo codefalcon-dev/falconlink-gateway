@@ -178,7 +178,7 @@ class Gateway:
         self.pool_config = None
         self.addresses = {}
         self.esf_addresses = {}
-        self.difficulty = config.get("stratum", {}).get("difficulty", 2048)
+        self.difficulty = config.get("stratum", {}).get("difficulty", 524288 if self.coin == "fjar" else 2048)
         check(
             type(self.difficulty) is int
             and 1 <= self.difficulty <= 2**52
@@ -298,7 +298,7 @@ class Gateway:
                 aux = None  # Never advertise an ESF target easier than the miner threshold.
             # An incompatible local node must not take primary mining down.
             for candidate in ((aux, None) if aux else (None,)):
-                job = Job(*args, ticket=ticket, aux=candidate) if self.blake else ClassicJob(*args, self.coin)
+                job = Job(*args, ticket=ticket, aux=candidate) if self.blake else ClassicJob(*args, self.coin, ticket=ticket)
                 # Check the assembled template without broadcasting or doing any mining.
                 _, header = job.proof(
                     bytes(12),
@@ -437,7 +437,7 @@ class Gateway:
                 if self.outbox:
                     try:
                         self.outbox.add(proof.to_bytes(32, "big"), job.t["height"],
-                                        job.block(header), packet, job.ticket)
+                                        job.block(header) if self.blake else job.block(header, extra), packet, job.ticket)
                     except Exception as exc:
                         logger.error("Winning share persistence failed (%s); submitting live", type(exc).__name__)
                 asyncio.create_task(self.broadcast(job, header, extra))
@@ -456,7 +456,7 @@ class Gateway:
             if (
                 accepted
                 and client is not None
-                and self.blake
+                and (self.blake or self.coin == "fjar")
                 and len(self.reports) < 2048
             ):
                 from hashlib import sha256
@@ -636,7 +636,7 @@ class Gateway:
             self.reports.clear()
             self.pool_config = config
             label = config[2]
-            if self.blake and self.miner_tag:
+            if (self.blake or self.coin == "fjar") and self.miner_tag:
                 label += b"\x0f" + self.miner_tag.encode("ascii")
                 check(len(label) + 1 <= 75)
             self.settings = (
@@ -720,7 +720,7 @@ class Controller:
         if not self.gateway.wallet:
             self.status = "Open settings"
             return
-        if self.path and self.gateway.blake:
+        if self.path and (self.gateway.blake or self.gateway.coin == "fjar"):
             self.gateway.outbox = Outbox(self.path.with_suffix(".winners.sqlite3"),
                                          self.gateway.coin, self.gateway.cfg["falconlink"]["pool_pubkey"],
                                          self.gateway.wallet)

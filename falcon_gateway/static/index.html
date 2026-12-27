@@ -59,10 +59,11 @@
 <div class=bar><h2 id=title><img src=codefalcon.png width=26 alt=""> FalconLink <b>Settings</b></h2><button id=close type=button aria-label=Close>×</button></div>
 <div class=columns>
 <div>
-<fieldset><legend>01 / Mining · BLAKE2b</legend>
-<div class="wide choices" role=radiogroup aria-label="BLAKE2b coin">
+<fieldset><legend>01 / Mining · <span id="algorithm">BLAKE2b</span></legend>
+<div class="wide choices" role=radiogroup aria-label="Mining coin">
 <label data-coin=XBT><input type=radio name=coin value=xbt checked><span class=token>XBT</span></label>
 <label data-coin=XBTC><input type=radio name=coin value=xbtc><span class=token>XBTC</span></label>
+<label data-coin=FJAR><input type=radio name=coin value=fjar><span class=token>FJAR</span></label>
 <label data-coin=ESF><input type=radio name=coin value=esf><span class=token>ESF</span></label>
 </div>
 <div class="wide choices" role=radiogroup aria-label="Primary payout">
@@ -83,8 +84,8 @@
 <label>Gateway LAN IP<input name=listen_addr required></label>
 <label>Local port<input type=number name=listen_port min=1024 max=65535 required></label>
 <label class=wide>Secondary / Miner Tag<input name=miner_tag maxlength=32 pattern="[ -~]{0,32}" placeholder="No secondary tag"></label>
-<div class="wide note">Public on BLAKE2b blocks. Up to 32 printable ASCII characters. Leave blank to omit.</div>
-<label class=wide>VarDiff · initial / minimum difficulty<select name=difficulty id=difficulty></select></label>
+<div class="wide note">Public on mined blocks. Up to 32 printable ASCII characters. Leave blank to omit.</div>
+<label class=wide><span id="diffLabel">VarDiff · initial / minimum difficulty</span><select name=difficulty id=difficulty></select></label>
 <div class="wide note">The pool minimum applies if higher.</div>
 </fieldset>
 <fieldset><legend>04 / Settings access · Optional</legend>

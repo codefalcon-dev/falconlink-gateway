@@ -14,14 +14,14 @@
 
 </div>
 
-FalconLink-Gateway connects **BLAKE2b** miners to CodeFalcon Pool on **XBT, XBTC and ESF**. Your node chooses transactions. FalconLink-Gateway adds the pool’s payout instructions, checks the candidate with your node and sends work to miners on your LAN. Your ASIC talks to the gateway, not to the public pool port.
+FalconLink-Gateway connects **BLAKE2b** miners on **XBT, XBTC and ESF** and **SHA3-256T** miners on **FJAR** to CodeFalcon Pool. Your node chooses transactions. FalconLink-Gateway adds the pool’s payout instructions, checks the candidate with your node and sends work to miners on your LAN. Your ASIC talks to the gateway, not to the public pool port.
 
-![FalconLink-Gateway v0.13.0 showing Settings, 10-minute hashrate, connected clients and block payouts](docs/dashboard-v0.13.0.png)
+![FalconLink-Gateway v0.14.0 showing Settings, 10-minute hashrate, connected clients and block payouts](docs/dashboard-v0.14.0.png)
 
-*FalconLink-Gateway v0.13.0 · Primary and merged ZMQ status, live client stats and side-by-side XBT and ESF payouts. Example session only, not a payment.*
+*FalconLink-Gateway v0.14.0 · Four primary coins, primary and merged ZMQ status, live client stats and side-by-side XBT and ESF payouts. Example session only, not a payment.*
 <details><summary>Settings · FalconLink Surge and automatic port selection</summary>
 
-![FalconLink-Gateway v0.13.0 settings showing XBT Surge on port 28925 with ESF Surge on 28928](docs/settings-v0.13.0.png)
+![FalconLink-Gateway v0.14.0 settings showing XBT Surge on port 28925 with ESF Surge on 28928](docs/settings-v0.14.0.png)
 
 Select a coin and payout plan with the highlighted buttons. Pool connection settings stay visible alongside the optional node notification ports.
 </details>
@@ -33,6 +33,7 @@ Your node selects transactions. The gateway builds the block and the pool verifi
 
 | Primary | FalconLink TIDES | FalconLink Surge |
 | --- | ---: | ---: |
+| FJAR | 28916 | 28926 |
 | XBT | 28915 | 28925 |
 | XBTC | 28917 | 28927 |
 | ESF | 28918 | 28928 |
@@ -66,7 +67,7 @@ py -3 -m venv .venv
 </details>
 
 1. Open [**Settings**](http://127.0.0.1:7152/) in the top bar beside the connection status on the gateway computer. The browser opens automatically on first launch unless you pass `--no-browser`.
-2. Select **BLAKE2b → XBT, XBTC or ESF**. Enter a public payout address for that chain and your node’s RPC URL, username and password. Never enter a wallet seed or private key.
+2. Select **XBT, XBTC, ESF or FJAR**. Enter a public payout address for that chain and your node’s RPC URL, username and password. Never enter a wallet seed or private key.
 3. For a separate ASIC, set **Gateway LAN IP** to the gateway computer’s private IPv4 address. Select **Save & connect**. Wait for **Online** and a block height.
 4. Configure the miner using the example below. Replace the IP and wallet; use a different worker name on each device.
 
@@ -81,6 +82,10 @@ py -3 -m venv .venv
 Under **Settings**, enter the node’s **ZMQ hashblock port**. The gateway uses the host from that node’s RPC URL. Merged ESF has its own optional port on the ESF RPC host. Use a private interface and the node’s `zmqpubhashblock` publisher, not a transaction or raw block stream. Leave the field blank for RPC only.
 
 **Connected** confirms the ZMQ handshake. **Last signal** appears after the first hashblock message. A notification triggers an earlier RPC check; it never supplies trusted block data. RPC polling continues even when ZMQ is connected, and the gateway reconnects automatically if the feed drops.
+
+## FJAR · SHA3-256T
+
+Use a synced FJARCODE node (pruning is supported). Select **FJAR** and enter your **CashAddr or CodeQuantum** payout address. Use that exact address as your Stratum V1 username, optionally followed by `.worker01`. Connect a SHA3-256T miner to the gateway, not the pool. Fixed difficulty defaults to 524,288 in FJAR wire units. ESF merged mining and DATUM are not available on this route.
 
 ## BLAKE2b coins
 
@@ -123,7 +128,7 @@ primary job; check the ESF FalconLink pool view for ESF payouts.
 | Panel | What to look for |
 |:--|:--|
 | **Miner setup** | Copy the Stratum URL and worker login into your miner. A loopback address only works on the gateway computer. |
-| **Pool link** | Authenticated connection status, upstream host, received coinbase tag and difficulty. Initial and minimum difficulty default to 2,048. You can select a higher power of two in Settings. A higher pool minimum takes precedence. |
+| **Pool link** | Authenticated connection status, upstream host, received coinbase tag and difficulty. BLAKE2b initial and minimum difficulty default to 2,048. You can select a higher power of two in Settings. A higher pool minimum takes precedence. |
 | **Hashrate** | Estimated from accepted work over the last 10 minutes, or since startup for a new session. Each client uses its own connection time. Recent work from disconnected clients still counts toward the gateway total until it expires. |
 | **Clients** | One row per TCP client, including those waiting for authorization. Check worker, current difficulty, agent, local IP, uptime, accepted and rejected shares, and last submission. |
 | **Block payouts** | The active job’s copyable payout addresses, amounts and percentages. If the node cannot resolve a unique address, the raw output script is shown. The 1% fee is labeled **Pool fee**. Other amounts are labeled **Pool output** because they may include more than the fee. |
@@ -133,7 +138,7 @@ primary job; check the ESF FalconLink pool view for ESF payouts.
 
 **Restart** (beside Settings) asks for confirmation and your settings password if configured. It restarts the mining connections and resets session counters without changing saved settings or the pool’s work ledger. The dashboard stays open.
 
-**Secondary / Miner Tag** defaults to `FalconLink`. Set up to 32 printable ASCII characters or clear it in Settings. This tag is public in a BLAKE2b block’s coinbase; do not put private information there. It does not replace the pool tag.
+**Secondary / Miner Tag** defaults to `FalconLink`. Set up to 32 printable ASCII characters or clear it in Settings. This tag is public in a mined block’s coinbase; do not put private information there. It does not replace the pool tag.
 
 For CodeFalcon’s pinned endpoints (including private RFC 1918 IPv4 addresses with the same coin-specific port and public key) the gateway separately reports a receipt for an accepted share, a random session identifier, the worker name, miner agent, session rejection count, public secondary tag and gateway version to the pool over HTTPS. Use a public worker name. Reports never change credits or payouts and are not required for mining. Other gateways can continue using the XBT DATUM connection without reporting.
 
@@ -156,6 +161,7 @@ There is no password by default. Set one under **Settings → Settings access** 
 | Browser → gateway | 7152 | Loopback only |
 | ASIC → gateway | 3333 | Trusted LAN only |
 | Gateway → node | Your RPC port | Private network only |
+| Gateway → FJAR · TIDES / Surge | 28916 / 28926 | Outbound, encrypted |
 | Gateway → XBT / XBTC / ESF · TIDES | 28915 / 28917 / 28918 | Outbound, encrypted |
 | Gateway → XBT / XBTC / ESF · Surge | 28925 / 28927 / 28928 | Outbound, encrypted |
 
@@ -169,7 +175,7 @@ writable and persistent. The outbox contains block and worker data, not RPC
 credentials. Restarting with the same coin, wallet and pool key resumes retries.
 Failures back off up to five minutes. Do not delete the database during upgrades.
 
-When both ends negotiate `replay1`, primary XBT merged, XBTC and standalone ESF can recover a winning submission
+When both ends negotiate `replay1`, FJAR, primary XBT merged, XBTC and standalone ESF can recover a winning submission
 after reconnecting. The pool checks the original signed allocation and canonical
 block header before acknowledging the exact proof. Duplicate delivery does not
 earn duplicate credit. Standard DATUM sessions use no new messages.

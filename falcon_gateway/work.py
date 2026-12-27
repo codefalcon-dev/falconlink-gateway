@@ -379,9 +379,9 @@ def share_unit(coin):
 class ClassicJob(Job):
     """Bitcoin-family SV1 notify, with a per-miner coinbase extranonce."""
 
-    def __init__(self, t, cfg, allocation, index, coin):
+    def __init__(self, t, cfg, allocation, index, coin, ticket=b""):
         check(PROFILES[coin] in ("SHA-256d", "SHA3-256T"))
-        super().__init__(t, cfg, allocation, index)
+        super().__init__(t, cfg, allocation, index, ticket=ticket)
         self.coin = coin
         self.version = t["version"]
         self.b1 = self.coinbase[: len(self.b1)]

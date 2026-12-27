@@ -137,3 +137,6 @@ footer{margin-top:16px}
 .choices .token:before{width:20px;height:20px}
 @media(max-width:450px){.choices span{font-size:11px;gap:4px}.choices{gap:4px}}
 @media(min-width:601px){.poolConnection{grid-template-columns:minmax(0,1fr) 96px}}
+
+[data-coin=FJAR]{--coin:#ff635e;--icon:url(fjar.png)}
+@media(max-width:500px){.choices[aria-label="Mining coin"]{display:grid;grid-template-columns:1fr 1fr}}

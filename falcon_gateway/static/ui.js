@@ -25,7 +25,7 @@ function duration(since){
  const s=Math.max(0,Math.floor(Date.now()/1000)-since);
  return [Math.floor(s/3600),Math.floor(s/60)%60,s%60].map(n=>String(n).padStart(2,'0')).join(':');
 }
-for(let n=2048;n<=2**52;n*=2)el('difficulty').add(new Option(n.toLocaleString('en-US'),n));
+
 document.addEventListener('click', async event=>{
  const button=event.target.closest('button.copy');if(!button)return;
  try{await navigator.clipboard.writeText(button.textContent);button.classList.add('copied');setTimeout(()=>button.classList.remove('copied'),1400)}
@@ -112,7 +112,7 @@ async function refresh(){
   for(const key of ['height','accepted','rejected'])el(key).textContent=d[key]?.toLocaleString()??'—';
   el('rate').textContent=hashrate(d.hashrate);
   el('count').textContent=d.clients.length;
-  el('diff').textContent=d.difficulty?'VarDiff · 10s target':'';
+  el('diff').textContent=d.difficulty?(d.coin==='FJAR'?'Fixed difficulty':'VarDiff · 10s target'):'';
   el('empty').hidden=!!d.clients.length;
   el('clients').replaceChildren(...d.clients.map(c=>{
    const row=document.createElement('tr');
@@ -156,10 +156,10 @@ el('unlock-form').onsubmit=async e=>{
  access=btoa(Array.from(new TextEncoder().encode(el('key').value),n=>String.fromCharCode(n)).join(''));
  await settings();
 };
-const names={xbt:'Bitcoin Knots',xbtc:'Bitcoin Knots Cash',esf:'ElevenSeventyFive'};
+const names={fjar:'FJARCODE',xbt:'Bitcoin Knots',xbtc:'Bitcoin Knots Cash',esf:'ElevenSeventyFive'};
 function showAux(){
- const enabled=fields.coin.value!=='esf'&&el('auxEnabled').checked;
- el('auxOption').hidden=fields.coin.value==='esf';
+ const enabled=['xbt','xbtc'].includes(fields.coin.value)&&el('auxEnabled').checked;
+ el('auxOption').hidden=!['xbt','xbtc'].includes(fields.coin.value);
  for(const item of form.querySelectorAll('[data-aux]')){
   item.hidden=!enabled;
   const input=item.querySelector('input');
@@ -178,7 +178,7 @@ function selectPayout(){
   fields.pool_port.value=fields.payout_mode.value==='surge'?surge:preset.pool_port;
  }
  el('payoutHint').textContent='Pool port: '+fields.pool_port.value+
-  (coin!=='esf'&&el('auxEnabled').checked?' · ESF: '+(fields.payout_mode.value==='surge'?original.surge_ports.esf:original.presets.esf.pool_port):'');
+  (['xbt','xbtc'].includes(coin)&&el('auxEnabled').checked?' · ESF: '+(fields.payout_mode.value==='surge'?original.surge_ports.esf:original.presets.esf.pool_port):'');
 }
 form.addEventListener('change',e=>{
  if(e.target.name==='payout_mode')selectPayout();
@@ -189,6 +189,13 @@ function selectCoin(){
  form.dataset.coin=fields.coin.value.toUpperCase();
  el('primaryNode').textContent=form.dataset.coin;
  const same=fields.coin.value===original.coin;
+ const fjar=fields.coin.value==='fjar',minimum=fjar?1:2048;
+ el('algorithm').textContent=original.profiles[fields.coin.value];
+ fields.difficulty.replaceChildren();
+ for(let n=minimum;n<=2**52;n*=2)fields.difficulty.add(new Option(n.toLocaleString('en-US'),n));
+ fields.difficulty.value=same?original.difficulty:(fjar?524288:minimum);
+ el('diffLabel').textContent=fjar?'Fixed difficulty · FJAR units':'VarDiff · initial / minimum difficulty';
+ fields.wallet.placeholder=fjar?'FJAR CashAddr or CodeQuantum':'Payout address';
  const preset=original.presets[fields.coin.value];
  fields.wallet.value=same?original.wallet:'';
  fields.esf_address.value=same?original.esf_address||'':'';
