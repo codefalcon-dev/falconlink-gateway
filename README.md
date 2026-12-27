@@ -166,7 +166,13 @@ Failures back off up to five minutes. Do not delete the database during upgrades
 When both ends negotiate `replay1`, primary XBT merged, XBTC and standalone ESF can recover a winning submission
 after reconnecting. The pool checks the original signed allocation and canonical
 block header before acknowledging the exact proof. Duplicate delivery does not
-earn duplicate credit. Standard DATUM sessions use no new messages. For ESF auxiliary blocks the pool queues verified winners for broadcast; shares lost before arrival are not replayed. On standard XBT the
+earn duplicate credit. Standard DATUM sessions use no new messages.
+With `auxreplay1`, the gateway also saves ESF merged winners before broadcasting.
+It retries after reconnects and restarts with the same parent, payout mode,
+ESF wallet and pool key. The pool retains assignments for 4,320 ESF blocks
+and checks the canonical block before restoring missing credit. A matching
+acknowledgement clears the pending winner. Ordinary shares are not replayed.
+On standard XBT the
 gateway retries local broadcast and checks the CodeFalcon block listing; that
 confirms visibility, not a retroactive share credit. No queue guarantees a block
 will win a chain race.

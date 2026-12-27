@@ -5,6 +5,7 @@ import time
 from dataclasses import dataclass
 
 from . import local_esf
+from .outbox import Outbox
 from .work import GENESIS, rules
 from .wire import Channel, check
 from .work import Cursor, counted, parse_config
@@ -36,6 +37,10 @@ class Link:
         self.gateway, self.wallet, self.endpoint = gateway, wallet, endpoint
         self.work = self.queue = None
         self.accepted = self.rejected = 0
+        self.outbox = None
+        if gateway.outbox:
+            scope = "esf-aux:" + gateway.coin + ":" + gateway.payout_mode
+            self.outbox = Outbox(gateway.outbox.path, scope, endpoint["pool_pubkey"], wallet)
         self.status = "Connecting to ESF pool"
 
     def current(self):
@@ -54,17 +59,45 @@ class Link:
             log.warning("Local ESF broadcast failed (%s); pool submits independently", type(exc).__name__)
 
     def submit(self, job, header, worker, proof=None):
+        packet = bytes([103, job.exp]) + header + worker.encode("ascii")[:64]
         if job.aux and job.aux.child and proof is not None and proof <= job.aux.child.target:
             _, child_header, child = local_esf.variant(job.aux.child, job.exp)
-            asyncio.create_task(self.broadcast(child.block(child_header + header)))
+            raw = child.block(child_header + header)
+            if self.outbox:
+                try:
+                    self.outbox.add(proof.to_bytes(32, "big"), job.aux.height,
+                                    raw, packet, child.ticket)
+                except Exception as exc:
+                    log.error("ESF winner persistence failed (%s); submitting live", type(exc).__name__)
+            asyncio.create_task(self.broadcast(raw))
         if self.queue is None or not job.aux:
             return
-        packet = bytes([103, job.exp]) + header + worker.encode("ascii")[:64]
         try:
             self.queue.put_nowait(packet)
         except asyncio.QueueFull:
             self.rejected += 1
             log.warning("ESF queue full; primary share unaffected")
+
+    async def retry_winners(self):
+        # Use the normal single writer. A replay never counts as another live share.
+        while True:
+            try:
+                row = await asyncio.to_thread(self.outbox.next)
+                if row:
+                    proof, height, raw, packet, ticket = row
+                    await self.queue.put(b"\x6f" + ticket + packet[1:])
+                    tip = await self.rpc("getblockcount")
+                    if tip == height - 1:
+                        await self.broadcast(raw)
+                    elif tip - height >= 4320:
+                        block_hash = await self.rpc("getblockhash", height)
+                        block = await self.rpc("getblock", block_hash, 0)
+                        if bytes.fromhex(block)[164:328] != raw[164:328]:
+                            log.warning("Retiring non-canonical ESF winner at %d", height)
+                            await asyncio.to_thread(self.outbox.ack, proof)
+            except Exception as exc:
+                log.warning("ESF winner retained for retry (%s)", type(exc).__name__)
+            await asyncio.sleep(3)
 
     async def send(self, channel):
         while True:
@@ -108,7 +141,10 @@ class Link:
             if cmd == 1:
                 continue
             check(cmd == 5)
-            if data == b"\x68\x01":
+            if data[:1] == b"\x70" and self.outbox:
+                check(len(data) == 33)
+                await asyncio.to_thread(self.outbox.ack, data[1:])
+            elif data == b"\x68\x01":
                 self.accepted += 1
             elif data == b"\x68\x00":
                 self.rejected += 1
@@ -142,6 +178,8 @@ class Link:
                 self.queue = asyncio.Queue(256)
                 async with asyncio.TaskGroup() as group:
                     group.create_task(self.templates(parse_config(config)))
+                    if self.outbox and "auxreplay1" in caps:
+                        group.create_task(self.retry_winners())
                     group.create_task(self.send(channel))
                     group.create_task(self.receive(channel))
             except Exception as exc:
