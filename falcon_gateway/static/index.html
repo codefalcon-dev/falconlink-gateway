@@ -11,7 +11,7 @@
 <p id=restartError role=alert></p>
 <div class=restartActions><button type=button id=restartCancel autofocus>Cancel</button><button id=restartConfirm type=submit>Restart gateway</button></div>
 </form></dialog>
-<section><main><small>/// Signature &nbsp; / &nbsp; Local gateway</small><h1>Falcon<b>Link</b></h1><div class=controls><span id=chain>XBT · BLAKE2b</span>
+<section><main><small>/// Signature &nbsp; / &nbsp; Local gateway</small><h1>Falcon<b>Link</b></h1><div class=controls><span class=token id=chain></span><span id=plan></span>
 </div></main></section>
 <main>
 <article>
@@ -21,7 +21,7 @@
 <div><small>Accepted</small><strong id=accepted>—</strong></div>
 <div><small>Rejected</small><strong id=rejected>—</strong></div>
 </article>
-<div class=links>
+<div class="links connections">
 <aside><div class=bar><h2><b>//</b> Miner setup</h2><small id=scope></small></div>
 <dl><dt>Stratum URL</dt><dd><button class=copy id=endpoint></button></dd>
 <dt>Username</dt><dd><button class=copy id=username></button></dd>
@@ -29,17 +29,19 @@
 <aside><div class=bar><h2><b>//</b> Pool link</h2><small id=linkstate></small></div>
 <dl><dt>Pool</dt><dd id=upstream></dd><dt>Primary payout</dt><dd id=payoutMode></dd><dt>Coinbase tag</dt><dd id=tag></dd>
 <dt>Secondary / Miner Tag</dt><dd id=secondary></dd><dt>Initial / minimum</dt><dd id=effective></dd></dl><div class=note id=floor></div>
-<div id=mergePanel hidden>
-<div class=mergeTitle><strong>Merged mining</strong><small id=mergeStatus role=status></small></div>
+</aside>
+<aside id=mergePanel hidden>
+<div class=bar><h2><span class=token>ESF</span> · Merged mining</h2><small id=mergeStatus role=status></small></div>
 <div id=auxState></div>
-</div></aside>
+<dl id=mergeStats hidden><dt>Local height</dt><dd id=auxHeight></dd><dt>Accepted</dt><dd id=auxAccepted></dd><dt>Rejected</dt><dd id=auxRejected></dd></dl>
+</aside>
 </div>
 <aside><div class=bar><h2><b>//</b> Clients</h2><small id=diff></small></div>
 <div class=scroll><table><thead><tr><th>Worker</th><th>Hashrate · 10m</th><th>Difficulty</th><th>Agent</th><th>Client IP</th><th>Connected</th><th>Accepted</th><th>Rejected</th><th>Last share</th></tr></thead><tbody id=clients></tbody></table></div>
 <p id=empty>No clients connected. Point your miner at this gateway’s LAN address.</p></aside>
-<aside><div class=bar><h2><b>//</b> Block payouts</h2><small id=reward></small></div>
+<aside class=payouts><div><div class=bar><h2><span id=primarySymbol class=token></span> · Block payouts</h2><small id=reward></small></div>
 <div class=split id=split></div><div class=outputs id=outputs></div>
-<div hidden id=auxPayouts><div class=bar><h2><b>//</b> ESF · Block payouts</h2><small id=auxReward></small></div>
+</div><div hidden id=auxPayouts><div class=bar><h2><span class=token>ESF</span> · Block payouts</h2><small id=auxReward></small></div>
 <div class=split id=auxSplit></div><div class=outputs id=auxOutputs></div>
 <p id=auxWait>Waiting for a verified ESF job.</p></div>
 <p id=explain>Waiting for a verified job. Outputs appear here before mining starts.</p></aside>
@@ -53,8 +55,9 @@
 <footer><span>FalconLink-Gateway <b id=version></b> · CodeFalcon Pool</span> <span>Session totals · 3s refresh</span></footer>
 </main>
 <dialog id=dialog aria-labelledby=title><form id=config autocomplete=off>
-<div class=bar><small>/// FalconLink-Gateway</small><button id=close type=button aria-label=Close>×</button></div>
-<h2 id=title>Settings</h2>
+<div class=bar><h2 id=title><img src=codefalcon.png width=26 alt=""> FalconLink <b>Settings</b></h2><button id=close type=button aria-label=Close>×</button></div>
+<div class=columns>
+<div>
 <fieldset><legend>01 / Mining</legend>
 <label>Algorithm<select id=algo></select></label>
 <label>Coin<select name=coin id=coin></select></label>
@@ -62,19 +65,12 @@
 <div class="wide note" id=payoutHint></div>
 <label class=wide>Payout address<input name=wallet required minlength=25 maxlength=100 placeholder="Your wallet address"></label>
 </fieldset>
-<fieldset><legend>02 / <span id=primaryNode></span> node</legend>
+<fieldset><legend>02 / <span class=token id=primaryNode></span> node</legend>
 <label class=wide>RPC URL<input name=rpcurl type=url required></label>
 <label>RPC user<input name=rpcuser required></label>
 <label>RPC password<input type=password name=rpcpassword autocomplete=new-password placeholder="Leave blank to keep"></label>
 </fieldset>
-<fieldset id=auxOption hidden><legend>ESF / Merged mining</legend>
-<label class=wide><input type=checkbox id=auxEnabled> Merge mine ESF with your own node</label>
-<label class=wide data-aux>ESF payout address<input name=esf_address minlength=25 maxlength=90 placeholder="esf1…"></label>
-<label class=wide data-aux>ESF RPC URL<input name=esf_rpcurl type=url placeholder="http://127.0.0.1:PORT"></label>
-<label data-aux>ESF RPC user<input name=esf_rpcuser></label>
-<label data-aux>ESF RPC password<input type=password name=esf_rpcpassword autocomplete=new-password placeholder="Leave blank to keep"></label>
-<div class="wide note" data-aux>Your synced ESF node selects transactions and submits blocks. If disconnected, primary mining continues without ESF. Separate payouts · 1% fee.</div>
-</fieldset>
+</div><div>
 <fieldset><legend>03 / Miner connection</legend>
 <label>Gateway LAN IP<input name=listen_addr required></label>
 <label>Local port<input type=number name=listen_port min=1024 max=65535 required></label>
@@ -84,17 +80,27 @@
 <div class="wide note">The pool minimum applies if higher.</div>
 </fieldset>
 <fieldset><legend>04 / Settings access · Optional</legend>
-<label>New settings password<input type=password name=new_password maxlength=256 autocomplete=new-password placeholder="Leave blank for no change"></label>
+<label>New settings password<input type=password name=new_password maxlength=256 autocomplete=new-password placeholder="Blank to keep"></label>
 <label>Confirm password<input type=password id=confirm maxlength=256 autocomplete=new-password></label>
 <label id=remove class=wide hidden><input type=checkbox name=remove_password> Remove settings password</label>
+</fieldset>
+</div><div>
+<fieldset id=auxOption hidden><legend><span class=token>ESF</span> / Merged mining</legend>
+<label class=wide><input type=checkbox id=auxEnabled> Merge mine ESF with your own node</label>
+<label class=wide data-aux>ESF payout address<input name=esf_address minlength=25 maxlength=90 placeholder="esf1…"></label>
+<label class=wide data-aux>ESF RPC URL<input name=esf_rpcurl type=url placeholder="http://127.0.0.1:PORT"></label>
+<label data-aux>ESF RPC user<input name=esf_rpcuser></label>
+<label data-aux>ESF RPC password<input type=password name=esf_rpcpassword autocomplete=new-password placeholder="Leave blank to keep"></label>
+<div class="wide note" data-aux>Your synced ESF node selects transactions and submits blocks. If disconnected, primary mining continues without ESF. Separate payouts · 1% fee.</div>
 </fieldset>
 <details><summary>Pool connection</summary><fieldset>
 <label>Host<input name=pool_host required></label>
 <label>Port<input type=number name=pool_port min=1 max=65535 required></label>
 <label class=wide>Pool public key<input name=pool_pubkey required pattern="[a-fA-F0-9]{128}"></label>
 </fieldset></details>
-<p id=hint></p><div role=alert id=error></div>
-<div class=bar><span>Saving restarts your local link.</span><button type=submit id=save>Save &amp; connect</button></div>
+</div></div>
+<div class=actions><p id=hint></p><div role=alert id=error></div>
+<div class=bar><span>Saving restarts your local link.</span><button type=submit id=save>Save &amp; connect</button></div></div>
 </form></dialog>
 <dialog id=unlock aria-labelledby=unlock-title><form id=unlock-form>
 <h2 id=unlock-title>Unlock settings</h2><label>Settings password<input autofocus required type=password autocomplete=current-password id=key maxlength=256></label>

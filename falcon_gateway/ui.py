@@ -24,6 +24,9 @@ ROOT = Path(__file__).with_name("static")
 ASSETS = {
     "index.html",
     "codefalcon.png",
+    "xbt.png",
+    "xbtc.png",
+    "esf.png",
     "falcon-night.webp",
     "chakra-bold.ttf",
     "ui.js",

@@ -86,12 +86,12 @@ async function refresh(){
   el('upstream').textContent=d.upstream;
   el('payoutMode').textContent=d.payout_mode==='surge'?'Surge':'TIDES';
   el('tag').textContent=d.tag||'—';
-  const active=d.connected && d.online && d.aux_height;
+  const active=d.merged && d.connected && d.online && d.aux_height;
   el('mergePanel').hidden=!['XBT','XBTC'].includes(d.coin);
   el('mergeStatus').textContent=!d.merged?'Off':active?'● Active':'● Waiting';
   el('mergeStatus').className=!d.merged?'off':active?'up':'';
   el('auxState').textContent=!d.merged?'Enable ESF in Settings':active
-   ?d.coin+' + ESF · '+el('payoutMode').textContent+' · Local node #'+n(d.aux_height)+' · '+n(d.aux_accepted)+' accepted · '+n(d.aux_rejected)+' rejected'
+   ?d.coin+' + ESF · '+el('payoutMode').textContent
    :!d.aux_local?'Set ESF node in Settings':d.online?(d.aux_status||'Waiting for ESF work')+' · '+d.coin+' only':'Waiting for a pool job';
   el('secondary').textContent=d.miner_tag||'—';
   el('effective').textContent=d.difficulty?.toLocaleString()||'Waiting for work';
@@ -108,7 +108,14 @@ async function refresh(){
    for(const v of [c.worker||'Authorizing…',hashrate(c.hashrate),c.difficulty?.toLocaleString()||d.difficulty?.toLocaleString()||"—",c.agent||'—',c.ip,duration(c.since),c.accepted,c.rejected,c.last?new Date(c.last*1000).toLocaleTimeString():'—'])row.append(item('td',v));
    return row;
   }));
+  document.body.dataset.coin=d.coin;
   el('chain').textContent=d.chain;
+  el('primarySymbol').textContent=d.coin;
+  el('plan').textContent=el('payoutMode').textContent;
+  el('mergeStats').hidden=!active;
+  el('auxHeight').textContent='#'+n(d.aux_height);
+  el('auxAccepted').textContent=n(d.aux_accepted);
+  el('auxRejected').textContent=n(d.aux_rejected);
   el('version').textContent='v'+d.version;
   el('reward').textContent=d.reward?'Job #'+d.job_id+' · '+amount(d.reward,d.coin):'';
   renderPayouts(el('outputs'),el('split'),d.payouts,d.reward,d.coin);
@@ -122,6 +129,7 @@ async function refresh(){
  }catch{
   el('auxPayouts').hidden=true;
   el('mergeStatus').textContent='Unknown';
+  el('mergeStats').hidden=true;
   el('mergeStatus').className='off';
   el('auxState').textContent='Gateway data unavailable';
   el('scope').textContent='Unknown';el('scope').className='';el('linkstate').textContent='Unknown';el('linkstate').className='';el('state').textContent='Disconnected';el('state').className=''}
@@ -163,7 +171,8 @@ function selectPayout(){
 fields.payout_mode.onchange=selectPayout;
 fields.pool_port.oninput=selectPayout;
 function selectCoin(){
- el('primaryNode').textContent=fields.coin.value.toUpperCase();
+ form.dataset.coin=fields.coin.value.toUpperCase();
+ el('primaryNode').textContent=form.dataset.coin;
  const same=fields.coin.value===original.coin;
  const preset=original.presets[fields.coin.value];
  fields.wallet.value=same?original.wallet:'';
