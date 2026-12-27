@@ -1,4 +1,4 @@
-"""aux2: local ESF transaction selection with a pool-assigned rolling split.
+"""aux2: local ESF transaction selection with a pool-assigned payout split.
 
 Only consensus fields and transactions cross the link. The two sides build
 the same child independently. No node URLs or credentials are serialized.
@@ -76,3 +76,43 @@ def proposal(base):
     _, header = base.proof(bytes(12), bytes(8), bytes(8))
     header = pack("<I", base.version & ~256) + header[4:]
     return dict(mode="proposal", rules=rules("esf"), data=base.block(header).hex())
+
+
+def payout_address(script_hex):
+    """Display standard ESF mainnet outputs even on template-only RPC accounts."""
+    from hashlib import sha256
+
+    script = bytes.fromhex(script_hex)
+    if len(script) == 25 and script.startswith(b"\x76\xa9\x14") and script.endswith(b"\x88\xac"):
+        payload = bytes([51]) + script[3:-2]
+    elif len(script) == 23 and script.startswith(b"\xa9\x14") and script.endswith(b"\x87"):
+        payload = bytes([50]) + script[2:-1]
+    else:
+        if not 4 <= len(script) <= 42 or script[1] != len(script) - 2:
+            return None
+        version = script[0] - 80 if script[0] else 0
+        if not (script[0] == 0 and script[1] in (20, 32) or 1 <= version <= 16):
+            return None
+        # Witness v0 uses Bech32; v1+ uses Bech32m.
+        alphabet = "qpzry9x8gf2tvdw0s3jn54khce6mua7l"
+        bits = "".join(f"{byte:08b}" for byte in script[2:])
+        data = [version] + [int(bits[i:i+5].ljust(5, "0"), 2) for i in range(0, len(bits), 5)]
+        hrp = b"esf"
+        expanded = [c >> 5 for c in hrp] + [0] + [c & 31 for c in hrp]
+        checksum = 1
+        for value in expanded + data + [0] * 6:
+            top = checksum >> 25
+            checksum = ((checksum & 0x1ffffff) << 5) ^ value
+            for i, generator in enumerate((0x3b6a57b2, 0x26508e6d, 0x1ea119fa, 0x3d4233dd, 0x2a1462b3)):
+                if top & (1 << i):
+                    checksum ^= generator
+        checksum ^= 0x2bc830a3 if version else 1
+        data.extend((checksum >> shift) & 31 for shift in range(25, -1, -5))
+        return "esf1" + "".join(alphabet[v] for v in data)
+
+    value = int.from_bytes(payload + sha256(sha256(payload).digest()).digest()[:4], "big")
+    result = ""
+    while value:
+        value, index = divmod(value, 58)
+        result = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"[index] + result
+    return result

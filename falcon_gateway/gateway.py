@@ -184,17 +184,20 @@ class Gateway:
 
     async def resolve_addresses(self, job, *, auxiliary=False):
         cache = self.esf_addresses if auxiliary else self.addresses
-        rpc = self.aux_link.rpc if auxiliary else self.call
+        from .local_esf import payout_address
         for payout in job.payouts:
             script = payout["script"]
             if script in cache:
                 continue
             try:
-                decoded = await rpc("decodescript", script)
-                addresses = decoded.get("addresses", [])
-                address = decoded.get("address") or (
-                    addresses[0] if len(addresses) == 1 else None
-                )
+                if auxiliary or self.coin == "esf":
+                    address = payout_address(script)
+                else:
+                    decoded = await self.call("decodescript", script)
+                    addresses = decoded.get("addresses", [])
+                    address = decoded.get("address") or (
+                        addresses[0] if len(addresses) == 1 else None
+                    )
                 if address:
                     if len(cache) >= 2048:
                         cache.pop(next(iter(cache)))
