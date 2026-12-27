@@ -174,6 +174,7 @@ class Gateway:
         self.outbox = None
         self.pool_config = None
         self.addresses = {}
+        self.esf_addresses = {}
         self.difficulty = config.get("stratum", {}).get("difficulty", 2048)
         check(
             type(self.difficulty) is int
@@ -181,21 +182,23 @@ class Gateway:
             and self.difficulty & (self.difficulty - 1) == 0
         )
 
-    async def resolve_addresses(self, job):
+    async def resolve_addresses(self, job, *, auxiliary=False):
+        cache = self.esf_addresses if auxiliary else self.addresses
+        rpc = self.aux_link.rpc if auxiliary else self.call
         for payout in job.payouts:
             script = payout["script"]
-            if script in self.addresses:
+            if script in cache:
                 continue
             try:
-                decoded = await self.call("decodescript", script)
+                decoded = await rpc("decodescript", script)
                 addresses = decoded.get("addresses", [])
                 address = decoded.get("address") or (
                     addresses[0] if len(addresses) == 1 else None
                 )
                 if address:
-                    if len(self.addresses) >= 2048:
-                        self.addresses.pop(next(iter(self.addresses)))
-                    self.addresses[script] = address
+                    if len(cache) >= 2048:
+                        cache.pop(next(iter(cache)))
+                    cache[script] = address
             except (
                 ValueError,
                 requests.RequestException,
@@ -600,6 +603,8 @@ class Gateway:
             self.new_payouts.clear()
             if job := self.jobs.get(self.index):
                 await self.resolve_addresses(job)
+                if self.aux_link and job.aux and job.aux.child:
+                    await self.resolve_addresses(job.aux.child, auxiliary=True)
 
     async def session(self):
         pool = self.cfg["falconlink"]
@@ -641,7 +646,8 @@ class Gateway:
             self.new_payouts = asyncio.Event()
             async with asyncio.TaskGroup() as tasks:
                 if self.aux_wallet and self.cfg.get("esf_node") and self.native and "aux1" in motd.split()[2:]:
-                    endpoint = dict(POOL_PRESETS["esf"], pool_host=pool["pool_host"])
+                    endpoint = dict(payout_endpoint("esf", self.payout_mode, POOL_PRESETS["esf"]),
+                                    pool_host=pool["pool_host"])
                     self.aux_link = merged.Link(self, self.aux_wallet, endpoint)
                     tasks.create_task(self.aux_link.run())
                 tasks.create_task(self.resolve_jobs())

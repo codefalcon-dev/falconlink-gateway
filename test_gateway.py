@@ -67,6 +67,21 @@ class GatewayTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(ValueError):
             local_esf.read_assignment(split, value)
 
+    async def test_esf_addresses_use_separate_node_and_cache(self):
+        from types import SimpleNamespace
+        from unittest.mock import AsyncMock
+        g = Gateway(dict(mining=dict(coin="xbt", pool_address="example")))
+        g.call = AsyncMock(return_value={"address": "primary"})
+        g.aux_link = SimpleNamespace(rpc=AsyncMock(return_value={"address": "auxiliary"}))
+        job = SimpleNamespace(payouts=[{"script": "abcd"}])
+        for _ in range(2):
+            await g.resolve_addresses(job)
+            await g.resolve_addresses(job, auxiliary=True)
+        self.assertEqual(g.addresses["abcd"], "primary")
+        self.assertEqual(g.esf_addresses["abcd"], "auxiliary")
+        g.aux_link.rpc.assert_awaited_once_with("decodescript", "abcd")
+        g.call.assert_awaited_once_with("decodescript", "abcd")
+
     def test_optional_merged_settings(self):
         import json
         from pathlib import Path

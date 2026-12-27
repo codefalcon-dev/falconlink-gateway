@@ -16,12 +16,12 @@
 
 FalconLink-Gateway connects **BLAKE2b** miners to CodeFalcon Pool on **XBT, XBTC and ESF**. Your node chooses transactions. FalconLink-Gateway adds the pool’s payout instructions, checks the candidate with your node and sends work to miners on your LAN. Your ASIC talks to the gateway, not to the public pool port.
 
-![FalconLink-Gateway v0.11.0 showing Settings, 10-minute hashrate, connected clients and block payouts](docs/dashboard-v0.11.0.png)
+![FalconLink-Gateway v0.12.0 showing Settings, 10-minute hashrate, connected clients and block payouts](docs/dashboard-v0.12.0.png)
 
-*FalconLink-Gateway v0.11.0 · BLAKE2b dashboard · Automatic pool port selection and live pool link · local ESF node and merged mining status under Pool link, per-miner VarDiff, client stats and verified job details. Test session with illustrative hashrate, wallet payouts and pool fee, not a payment.*
+*FalconLink-Gateway v0.12.0 · BLAKE2b dashboard · Separate primary and merged ESF payout previews · local ESF node and merged mining status under Pool link, per-miner VarDiff, client stats and verified job details. Test session with illustrative hashrate, wallet payouts and pool fee, not a payment.*
 <details><summary>Settings · FalconLink Surge and automatic port selection</summary>
 
-![FalconLink-Gateway v0.11.0 settings showing XBT Surge on port 28925](docs/settings-v0.11.0.png)
+![FalconLink-Gateway v0.12.0 settings showing XBT Surge on port 28925 with ESF Surge on 28928](docs/settings-v0.12.0.png)
 
 The RPC heading follows the selected coin: XBT, XBTC or ESF.
 </details>
@@ -37,9 +37,9 @@ Your node selects transactions. The gateway builds the block and the pool verifi
 | XBTC | 28917 | 28927 |
 | ESF | 28918 | 28928 |
 
-Use v0.11.0 or newer for Surge. A saved v0.10.0 Surge preset moves to the matching port on startup. Your ASIC still connects to the same local miner port. Surge requires explicit pool confirmation; the gateway will not fall back to TIDES.
+Use v0.12.0 or newer for merged Surge. A saved v0.10.0 Surge preset moves to the matching port on startup. Your ASIC still connects to the same local miner port. Surge requires explicit pool confirmation; the gateway will not fall back to TIDES.
 
-Each coin has its own FalconLink Surge round, separate from Stratum. The finder gets 45%, the next two eligible wallets by work get 20% and 12%, and 22% is shared by work. Ties split prizes and unused prizes return to the shared portion. The fee is 1%. With no prior work, the finder receives 99%. Merged ESF remains on TIDES.
+Each coin has its own FalconLink Surge round, separate from Stratum. The finder gets 45%, the next two eligible wallets by work get 20% and 12%, and 22% is shared by work. Ties split prizes and unused prizes return to the shared portion. The fee is 1%. With no prior work, the finder receives 99%. Merged ESF follows the primary plan starting with v0.12.0. Each chain pays independently. Earlier gateways use TIDES for merged ESF.
 
 ## Quick start
 
@@ -92,7 +92,7 @@ Each coin has its own port and pinned public key. Switching coins loads the matc
 
 ## XBT or XBTC + ESF merged mining
 
-**Version 0.9.0 requires a synced ESF node for merged mining.** This extension is not part of DATUM v1.
+**Merged mining requires a synced ESF node.** This extension is not part of DATUM v1.
 Upgrading from 0.8.x? Until you enter ESF RPC settings, your primary chain continues alone.
 
 1. Sync your primary node and a separate ElevenSeventyFive mainnet node. No ESF wallet is needed on the node.
@@ -101,7 +101,7 @@ Upgrading from 0.8.x? Until you enter ESF RPC settings, your primary chain conti
 4. Leave your ASIC on the gateway with its primary-chain username. Check **Pool link** for the local ESF height and accepted shares.
 
 The ESF node needs `getblockhash`, `getbestblockhash`, `getblocktemplate` (including proposal mode) and `submitblock`.
-With `aux2`, your node selects the ESF transactions. The gateway sends the template to the pool for independent validation and the rolling payout split. Both sides reconstruct the child and compare commitments before mining. Both submit winning blocks independently. The gateway never falls back to a pool-selected ESF template. Allow outbound TCP for your primary mode (table above), plus 28918 for merged ESF.
+With `aux2`, your node selects the ESF transactions. The gateway sends the template to the pool for independent validation and the selected payout split. Both sides reconstruct the child and compare commitments before mining. Both submit winning blocks independently. The gateway never falls back to a pool-selected ESF template. Allow outbound TCP for your primary mode (table above), plus 28918 for ESF TIDES or 28928 for ESF Surge. If the ESF server does not confirm Surge, primary mining continues without ESF.
 
 Standard DATUM and FalconLink share the XBT port and key. DATUM uses the same rolling window as FalconLink TIDES.
 Enabling ESF does not change the primary port or split the primary rewards.
@@ -131,7 +131,7 @@ primary job; check the ESF FalconLink pool view for ESF payouts.
 
 For CodeFalcon’s pinned endpoints (including private RFC 1918 IPv4 addresses with the same coin-specific port and public key) the gateway separately reports a receipt for an accepted share, a random session identifier, the worker name, miner agent, session rejection count, public secondary tag and gateway version to the pool over HTTPS. Use a public worker name. Reports never change credits or payouts and are not required for mining. Other gateways can continue using the XBT DATUM connection without reporting.
 
-**A share is not a balance.** XBT uses an 8× difficulty rolling work window and a 1% pool fee. A payout requires an accepted block. See the [pool guide](https://pool.codefalcon.dev/guide/?coin=xbt) for output limits and settlement details.
+**A share is not a balance.** XBT TIDES uses an 8× difficulty rolling work window and a 1% pool fee. A payout requires an accepted block. See the [pool guide](https://pool.codefalcon.dev/guide/?coin=xbt) for output limits and settlement details.
 
 ### Remote miners
 

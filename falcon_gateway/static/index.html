@@ -38,7 +38,10 @@
 <div class=scroll><table><thead><tr><th>Worker</th><th>Hashrate · 10m</th><th>Difficulty</th><th>Agent</th><th>Client IP</th><th>Connected</th><th>Accepted</th><th>Rejected</th><th>Last share</th></tr></thead><tbody id=clients></tbody></table></div>
 <p id=empty>No clients connected. Point your miner at this gateway’s LAN address.</p></aside>
 <aside><div class=bar><h2><b>//</b> Block payouts</h2><small id=reward></small></div>
-<div id=split></div><div id=outputs></div>
+<div class=split id=split></div><div class=outputs id=outputs></div>
+<div hidden id=auxPayouts><div class=bar><h2><b>//</b> ESF · Block payouts</h2><small id=auxReward></small></div>
+<div class=split id=auxSplit></div><div class=outputs id=auxOutputs></div>
+<p id=auxWait>Waiting for a verified ESF job.</p></div>
 <p id=explain>Waiting for a verified job. Outputs appear here before mining starts.</p></aside>
 <div class="links diagnostics">
 <aside><div class=bar><h2><b>//</b> Client stats</h2><small id=ready></small></div>

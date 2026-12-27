@@ -127,11 +127,17 @@ class Link:
                     channel = Channel(reader, writer)
                     hello = await channel.connect(bytes.fromhex(self.endpoint["pool_pubkey"]))
                     check(hello.startswith("FalconLink/1 esf ") and "aux2" in hello.split()[2:])
+                    surge = self.gateway.payout_mode == "surge"
+                    caps = hello.split()[2:]
+                    check(("surge1" in caps) == surge)
+                    check(not surge or "auxsurge1" in caps)
                     cmd, config = await channel.receive()
                     check(cmd == 5 and parse_config(config)[3] <= self.gateway.settings[3])
-                    await channel.send(b"\x69" + counted(self.gateway.coin.encode("ascii"))
+                    await channel.send((b"m" if surge else b"\x69") + counted(self.gateway.coin.encode("ascii"))
                                        + counted(self.wallet.encode("ascii"))
                                        + self.gateway.miner_tag.encode("ascii"))
+                    if surge:
+                        check(await channel.receive() == (5, b"nAUX-SURGE"))
                 self.assignments = asyncio.Queue(1)
                 self.queue = asyncio.Queue(256)
                 async with asyncio.TaskGroup() as group:

@@ -1,6 +1,17 @@
 const el=id=>document.getElementById(id);
 const form=el('config'), dialog=el('dialog'), fields=form.elements;
 const amount=(n,coin)=>(n/1e8).toLocaleString('en-US',{maximumFractionDigits:8})+' '+coin;
+function renderPayouts(outputs,split,payouts,reward,coin){
+  outputs.replaceChildren();split.replaceChildren();
+  for(const p of payouts){
+   const part=document.createElement('span');part.style.flex=p.sats+' 1 0';split.append(part);
+   const row=document.createElement('div');row.className='out';
+   const script=item('button',p.address||p.script);script.className='copy';script.title=p.address?'Copy address':'Address unavailable · Copy output script';
+
+   row.append(item('b',p.role),script,item('span',(100*p.sats/reward).toFixed(2)+'%'),item('strong',amount(p.sats,coin)));
+   outputs.append(row);
+  }
+}
 function hashrate(value){
  const units=['H/s','kH/s','MH/s','GH/s','TH/s','PH/s','EH/s'];
  let i=0;
@@ -80,7 +91,7 @@ async function refresh(){
   el('mergeStatus').textContent=!d.merged?'Off':active?'● Active':'● Waiting';
   el('mergeStatus').className=!d.merged?'off':active?'up':'';
   el('auxState').textContent=!d.merged?'Enable ESF in Settings':active
-   ?d.coin+' + ESF · Local node #'+n(d.aux_height)+' · '+n(d.aux_accepted)+' accepted · '+n(d.aux_rejected)+' rejected'
+   ?d.coin+' + ESF · '+el('payoutMode').textContent+' · Local node #'+n(d.aux_height)+' · '+n(d.aux_accepted)+' accepted · '+n(d.aux_rejected)+' rejected'
    :!d.aux_local?'Set ESF node in Settings':d.online?(d.aux_status||'Waiting for ESF work')+' · '+d.coin+' only':'Waiting for a pool job';
   el('secondary').textContent=d.miner_tag||'—';
   el('effective').textContent=d.difficulty?.toLocaleString()||'Waiting for work';
@@ -100,19 +111,16 @@ async function refresh(){
   el('chain').textContent=d.chain;
   el('version').textContent='v'+d.version;
   el('reward').textContent=d.reward?'Job #'+d.job_id+' · '+amount(d.reward,d.coin):'';
-  el('outputs').replaceChildren();el('split').replaceChildren();
-  for(const p of d.payouts){
-   const part=document.createElement('span');part.style.flex=p.sats+' 1 0';el('split').append(part);
-   const row=document.createElement('div');row.className='out';
-   const script=item('button',p.address||p.script);script.className='copy';script.title=p.address?'Copy address':'Address unavailable · Copy output script';
-
-   row.append(item('b',p.role),script,item('span',(100*p.sats/d.reward).toFixed(2)+'%'),item('strong',amount(p.sats,d.coin)));
-   el('outputs').append(row);
-  }
+  renderPayouts(el('outputs'),el('split'),d.payouts,d.reward,d.coin);
+  el('auxPayouts').hidden=!d.merged;
+  el('auxWait').hidden=!!d.aux_reward;
+  el('auxReward').textContent=d.aux_reward?'#'+n(d.aux_height)+' · '+el('payoutMode').textContent+' · '+amount(d.aux_reward,'ESF'):'';
+  renderPayouts(el('auxOutputs'),el('auxSplit'),d.aux_payouts||[],d.aux_reward,'ESF');
   el('explain').textContent=d.reward?'Current job · Payout addresses and amounts, not balances. Unrecognized outputs show their scripts. A payout requires an accepted block.'+(d.payouts.some(p=>p.role==='Pool output')?' The pool output may include more than the fee.':''):'Waiting for a verified job. Outputs appear here before mining starts.';
   if(initial&&d.status==='Open settings')await settings();
   initial=false;
  }catch{
+  el('auxPayouts').hidden=true;
   el('mergeStatus').textContent='Unknown';
   el('mergeStatus').className='off';
   el('auxState').textContent='Gateway data unavailable';
@@ -141,7 +149,7 @@ function showAux(){
   }
  }
 }
-el('auxEnabled').onchange=showAux;
+el('auxEnabled').onchange=()=>{showAux();selectPayout()};
 function selectPayout(){
  const coin=fields.coin.value,preset=original.presets[coin];
  if(!preset)return;
@@ -149,7 +157,8 @@ function selectPayout(){
  if(fields.pool_pubkey.value===preset.pool_pubkey&&[preset.pool_port,surge].includes(Number(fields.pool_port.value))){
   fields.pool_port.value=fields.payout_mode.value==='surge'?surge:preset.pool_port;
  }
- el('payoutHint').textContent='Pool port: '+fields.pool_port.value+' · Merged ESF stays on TIDES.';
+ el('payoutHint').textContent='Pool port: '+fields.pool_port.value+
+  (coin!=='esf'&&el('auxEnabled').checked?' · ESF: '+(fields.payout_mode.value==='surge'?original.surge_ports.esf:original.presets.esf.pool_port):'');
 }
 fields.payout_mode.onchange=selectPayout;
 fields.pool_port.oninput=selectPayout;

@@ -279,13 +279,16 @@ async def dashboard(controller, port):
         g = controller.gateway
         j = g.jobs.get(g.index)
         aux = g.aux_link.current() if g.aux_link else None
+        child = aux.child if aux and j and j.aux and j.aux.height == aux.height and j.aux.commitments == aux.commitments else None
         return web.json_response(
             dict(
                 version=__version__,
                 merged=bool(g.aux_wallet),
                 aux_local=bool(g.cfg.get("esf_node")),
                 aux_status=g.aux_link.status if g.aux_link else None,
-                aux_height=aux.height if aux and j and j.aux and j.aux.height == aux.height and j.aux.commitments == aux.commitments else None,
+                aux_height=aux.height if child else None,
+                aux_reward=child.t["coinbasevalue"] if child else None,
+                aux_payouts=[dict(p, address=g.esf_addresses.get(p["script"])) for p in child.payouts] if child else [],
                 aux_accepted=g.aux_link.accepted if g.aux_link else 0,
                 aux_rejected=g.aux_link.rejected if g.aux_link else 0,
                 locked=bool(g.cfg.get("settings_lock")),
