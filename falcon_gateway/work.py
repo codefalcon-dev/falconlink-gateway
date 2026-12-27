@@ -371,8 +371,7 @@ def rules(coin):
 
 
 def share_unit(coin):
-    if coin == "fjar":
-        return 0xFFFFF << 224
+    # FJAR SV1 miners use 0x1d00ffff, not the old 0x1f0fffff pool override.
     return (1 << 224) if PROFILES[coin] == "BLAKE2b" else 0xFFFF << 208
 
 

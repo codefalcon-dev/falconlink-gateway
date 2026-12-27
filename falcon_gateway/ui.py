@@ -258,7 +258,7 @@ def job_info(j, coin):
         "previous": t["previousblockhash"],
         "target": t["target"],
         "witness": t.get("default_witness_commitment"),
-        "difficulty": (share_unit("btc") if coin == "fjar" else share_unit(coin)) / (j.target + 1),
+        "difficulty": share_unit(coin) / (j.target + 1),
         "version": j.version,
         "bits": t["bits"],
         "time": t["curtime"],

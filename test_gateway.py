@@ -299,6 +299,14 @@ class GatewayTests(unittest.IsolatedAsyncioTestCase):
 
 
 class AlgorithmTests(unittest.TestCase):
+    def test_fjar_diff_one_work(self):
+        from falcon_gateway.work import share_unit
+
+        target = share_unit("fjar")
+        self.assertEqual(target, 0xffff << 208)
+        self.assertAlmostEqual((1 << 256) / target * 21 / 600 / 1e6, 150.326149, places=5)
+        self.assertEqual(share_unit("xbt"), 1 << 224)
+
     def test_classic_headers(self):
         from hashlib import sha3_256, sha256
 
