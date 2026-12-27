@@ -16,14 +16,14 @@
 
 FalconLink-Gateway connects **BLAKE2b** miners to CodeFalcon Pool on **XBT, XBTC and ESF**. Your node chooses transactions. FalconLink-Gateway adds the pool’s payout instructions, checks the candidate with your node and sends work to miners on your LAN. Your ASIC talks to the gateway, not to the public pool port.
 
-![FalconLink-Gateway v0.12.3 showing Settings, 10-minute hashrate, connected clients and block payouts](docs/dashboard-v0.12.3.png)
+![FalconLink-Gateway v0.13.0 showing Settings, 10-minute hashrate, connected clients and block payouts](docs/dashboard-v0.13.0.png)
 
-*FalconLink-Gateway v0.12.3 · Full-width dashboard with coin colours, live client stats and side-by-side XBT and ESF block payouts. Example session only, not a payment.*
+*FalconLink-Gateway v0.13.0 · Primary and merged ZMQ status, live client stats and side-by-side XBT and ESF payouts. Example session only, not a payment.*
 <details><summary>Settings · FalconLink Surge and automatic port selection</summary>
 
-![FalconLink-Gateway v0.12.3 settings showing XBT Surge on port 28925 with ESF Surge on 28928](docs/settings-v0.12.3.png)
+![FalconLink-Gateway v0.13.0 settings showing XBT Surge on port 28925 with ESF Surge on 28928](docs/settings-v0.13.0.png)
 
-The desktop layout groups mining, miner access and merged mining in three columns. The node logo and colour follow the selected coin: XBT, XBTC or ESF.
+Select a coin and payout plan with the highlighted buttons. Pool connection settings stay visible alongside the optional node notification ports.
 </details>
 
 
@@ -75,6 +75,12 @@ py -3 -m venv .venv
 | URL | `stratum+tcp://192.168.1.20:3333` |
 | Username | `YOUR_XBT_ADDRESS.rig01` |
 | Password | `x` |
+
+### Optional ZMQ block notifications
+
+Under **Settings**, enter the node’s **ZMQ hashblock port**. The gateway uses the host from that node’s RPC URL. Merged ESF has its own optional port on the ESF RPC host. Use a private interface and the node’s `zmqpubhashblock` publisher, not a transaction or raw block stream. Leave the field blank for RPC only.
+
+**Connected** confirms the ZMQ handshake. **Last signal** appears after the first hashblock message. A notification triggers an earlier RPC check; it never supplies trusted block data. RPC polling continues even when ZMQ is connected, and the gateway reconnects automatically if the feed drops.
 
 ## BLAKE2b coins
 

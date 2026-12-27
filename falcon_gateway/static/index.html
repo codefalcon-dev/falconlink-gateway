@@ -27,12 +27,13 @@
 <dt>Username</dt><dd><button class=copy id=username></button></dd>
 <dt>Password</dt><dd>x</dd></dl><div class=note>One payout address per coin. Use a different worker name for each miner.</div><div class=note id=lan></div><div class=note id=attempt></div></aside>
 <aside><div class=bar><h2><b>//</b> Pool link</h2><small id=linkstate></small></div>
-<dl><dt>Pool</dt><dd id=upstream></dd><dt>Primary payout</dt><dd id=payoutMode></dd><dt>Coinbase tag</dt><dd id=tag></dd>
+<dl><dt>Pool</dt><dd id=upstream></dd><dt>Primary payout</dt><dd id=payoutMode></dd><dt>Node ZMQ</dt><dd id=zmqState>—</dd><dt>Coinbase tag</dt><dd id=tag></dd>
 <dt>Secondary / Miner Tag</dt><dd id=secondary></dd><dt>Initial / minimum</dt><dd id=effective></dd></dl><div class=note id=floor></div>
 </aside>
 <aside id=mergePanel hidden>
 <div class=bar><h2><span class=token>ESF</span> · Merged mining</h2><small id=mergeStatus role=status></small></div>
 <div id=auxState></div>
+<dl id=auxFeed hidden><dt>ESF ZMQ</dt><dd id=esfZmqState>—</dd></dl>
 <dl id=mergeStats hidden><dt>Local height</dt><dd id=auxHeight></dd><dt>Accepted</dt><dd id=auxAccepted></dd><dt>Rejected</dt><dd id=auxRejected></dd></dl>
 </aside>
 </div>
@@ -58,10 +59,16 @@
 <div class=bar><h2 id=title><img src=codefalcon.png width=26 alt=""> FalconLink <b>Settings</b></h2><button id=close type=button aria-label=Close>×</button></div>
 <div class=columns>
 <div>
-<fieldset><legend>01 / Mining</legend>
-<label>Algorithm<select id=algo></select></label>
-<label>Coin<select name=coin id=coin></select></label>
-<label class=wide>Primary payout<select name=payout_mode><option value=tides>FalconLink TIDES · Rolling window</option><option value=surge>FalconLink Surge · Round rewards</option></select></label>
+<fieldset><legend>01 / Mining · BLAKE2b</legend>
+<div class="wide choices" role=radiogroup aria-label="BLAKE2b coin">
+<label data-coin=XBT><input type=radio name=coin value=xbt checked><span class=token>XBT</span></label>
+<label data-coin=XBTC><input type=radio name=coin value=xbtc><span class=token>XBTC</span></label>
+<label data-coin=ESF><input type=radio name=coin value=esf><span class=token>ESF</span></label>
+</div>
+<div class="wide choices" role=radiogroup aria-label="Primary payout">
+<label><input type=radio name=payout_mode value=tides checked><span>FalconLink TIDES</span></label>
+<label class=surge><input type=radio name=payout_mode value=surge><span>FalconLink Surge</span></label>
+</div>
 <div class="wide note" id=payoutHint></div>
 <label class=wide>Payout address<input name=wallet required minlength=25 maxlength=100 placeholder="Your wallet address"></label>
 </fieldset>
@@ -69,6 +76,7 @@
 <label class=wide>RPC URL<input name=rpcurl type=url required></label>
 <label>RPC user<input name=rpcuser required></label>
 <label>RPC password<input type=password name=rpcpassword autocomplete=new-password placeholder="Leave blank to keep"></label>
+<label class=wide>ZMQ hashblock port · Optional<input type=number min=1 max=65535 name=zmq_port placeholder="Same host as RPC · Blank for RPC only"></label>
 </fieldset>
 </div><div>
 <fieldset><legend>03 / Miner connection</legend>
@@ -91,13 +99,14 @@
 <label class=wide data-aux>ESF RPC URL<input name=esf_rpcurl type=url placeholder="http://127.0.0.1:PORT"></label>
 <label data-aux>ESF RPC user<input name=esf_rpcuser></label>
 <label data-aux>ESF RPC password<input type=password name=esf_rpcpassword autocomplete=new-password placeholder="Leave blank to keep"></label>
+<label class=wide data-aux>ZMQ hashblock port · Optional<input type=number min=1 max=65535 name=esf_zmq_port placeholder="Same host as RPC · Blank for RPC only"></label>
 <div class="wide note" data-aux>Your synced ESF node selects transactions and submits blocks. If disconnected, primary mining continues without ESF. Separate payouts · 1% fee.</div>
 </fieldset>
-<details><summary>Pool connection</summary><fieldset>
+<fieldset class=poolConnection><legend>Pool connection</legend>
 <label>Host<input name=pool_host required></label>
 <label>Port<input type=number name=pool_port min=1 max=65535 required></label>
 <label class=wide>Pool public key<input name=pool_pubkey required pattern="[a-fA-F0-9]{128}"></label>
-</fieldset></details>
+</fieldset>
 </div></div>
 <div class=actions><p id=hint></p><div role=alert id=error></div>
 <div class=bar><span>Saving restarts your local link.</span><button type=submit id=save>Save &amp; connect</button></div></div>

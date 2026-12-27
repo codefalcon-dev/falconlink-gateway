@@ -17,6 +17,7 @@ from struct import pack
 import requests
 
 from . import __version__, merged
+from .notifications import BlockFeed
 from .outbox import Outbox, drain
 from .ui import SURGE_PORTS, payout_endpoint, POOL_PRESETS, LEGACY_XBT_MERGED, dashboard, save
 from .wire import Channel, check
@@ -166,7 +167,9 @@ class Gateway:
             for k in ("local_ok", "local_bad", "pool_ok", "pool_bad", "unconfirmed")
         }
         self.counters = {"accepted": 0, "rejected": 0, "submitted": 0}
-        self.refresh = asyncio.Event()
+        self.feed = BlockFeed(config.get("bitcoind", {}))
+        self.refresh = self.feed.wake
+        self.esf_feed = BlockFeed(config.get("esf_node", {}))
         self.index = secrets.randbelow(255)
         self.channel = None
         self.native = False
@@ -331,10 +334,7 @@ class Gateway:
                     await asyncio.wait_for(self.refresh.wait(), 1)
                     break
                 except TimeoutError:
-                    if (
-                        await self.call("getbestblockhash")
-                        != template["previousblockhash"]
-                    ):
+                    if await self.call("getbestblockhash") != template["previousblockhash"]:
                         break
 
     def notify(self, writer, clean):
@@ -691,6 +691,9 @@ class Gateway:
         self.listener_error = ""
         logger.info("Stratum listening on %s:%s", *server.sockets[0].getsockname()[:2])
         async with server, asyncio.TaskGroup() as background:
+            background.create_task(self.feed.run())
+            if self.aux_wallet:
+                background.create_task(self.esf_feed.run())
             if self.outbox:
                 background.create_task(drain(self))
             while True:

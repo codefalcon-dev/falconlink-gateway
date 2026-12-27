@@ -108,6 +108,8 @@ def safe_config(cfg):
         esf_rpcuser=cfg.get("esf_node", {}).get("rpcuser", ""),
         esf_address=cfg["mining"].get("esf_address", ""),
         miner_tag=cfg["mining"].get("miner_tag", "FalconLink"),
+        zmq_port=node.get("zmq_port", ""),
+        esf_zmq_port=cfg.get("esf_node", {}).get("zmq_port", ""),
         rpcurl=public_rpc_url(node["rpcurl"]),
         rpcuser=node["rpcuser"],
         listen_addr=cfg["stratum"].get("listen_addr", "127.0.0.1"),
@@ -141,6 +143,12 @@ def node_settings(old, fields):
         )
     else:
         node["rpcpassword"] = fields["rpcpassword"]
+    port = str(fields.get("zmq_port", old.get("zmq_port", ""))).strip()
+    if port:
+        check(re.fullmatch("[0-9]{1,5}", port) and 1 <= int(port) <= 65535)
+        node["zmq_port"] = int(port)
+    else:
+        node.pop("zmq_port", None)
     node.update(rpcurl=fields["rpcurl"], rpcuser=fields["rpcuser"])
     return node
 
@@ -206,7 +214,8 @@ def updated(old, fields):
         cfg["mining"]["esf_address"] = aux
         check(fields.get("esf_rpcuser", "").strip())
         cfg["esf_node"] = node_settings(old.get("esf_node", {}), {
-            key: fields.get("esf_" + key, "") for key in ("rpcurl", "rpcuser", "rpcpassword")
+            key: fields.get("esf_" + key, "")
+            for key in ("rpcurl", "rpcuser", "rpcpassword", "zmq_port")
         })
         check(cfg["esf_node"]["rpcurl"].rstrip("/") != cfg["bitcoind"]["rpcurl"].rstrip("/"))
     else:
@@ -287,6 +296,8 @@ async def dashboard(controller, port):
             dict(
                 version=__version__,
                 merged=bool(g.aux_wallet),
+                zmq=g.feed.stats(),
+                esf_zmq=g.esf_feed.stats(),
                 aux_local=bool(g.cfg.get("esf_node")),
                 aux_status=g.aux_link.status if g.aux_link else None,
                 aux_height=aux.height if child else None,

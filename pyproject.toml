@@ -9,7 +9,7 @@ license = "MIT"
 license-files = ["LICENSE", "falcon_gateway/static/chakra-OFL.txt"]
 readme = "README.md"
 requires-python = ">=3.11"
-dependencies = ["aiohttp>=3.12,<4","PyNaCl>=1.5,<2","mmh3>=5,<6","requests>=2.32,<3"]
+dependencies = ["aiohttp>=3.12,<4","PyNaCl>=1.5,<2","mmh3>=5,<6","requests>=2.32,<3","pyzmq>=26,<28"]
 
 [project.scripts]
 falconlink = "falcon_gateway.gateway:main"

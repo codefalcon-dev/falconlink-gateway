@@ -131,7 +131,7 @@ class Link:
             self.gateway.refresh.set()
             self.status = "Waiting for primary job"
             for _ in range(7):
-                await asyncio.sleep(2)
+                await self.gateway.esf_feed.wait(2)
                 if await self.rpc("getbestblockhash") != t["previousblockhash"]:
                     break
 

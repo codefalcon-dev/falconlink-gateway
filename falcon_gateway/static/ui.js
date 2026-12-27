@@ -68,10 +68,21 @@ el('restartForm').onsubmit=async e=>{
  }catch{el('restartError').textContent='Could not confirm restart. Check the gateway status.'}
  finally{submit.disabled=false}
 };
+function showFeed(id,feed){
+ const out=el(id);
+ out.className=feed?.connected?'up':feed?.port?'waiting':'';
+ const last=feed?.last?' · Last signal '+new Date(feed.last*1000).toLocaleTimeString():'';
+ out.textContent=!feed?'Unknown':!feed.port?'Off · RPC only':
+  (feed.connected?'● Connected':'Connecting · RPC fallback')+' :'+feed.port+last;
+ out.title=feed?.connected&&!feed.last?'ZMQ handshake complete. Waiting for first hashblock.':'';
+}
 async function refresh(){
  try{
   const d=await (await fetch('/stats.json',{signal:AbortSignal.timeout(2500)})).json();
   diagnostics(d);
+  showFeed('zmqState',d.zmq);
+  showFeed('esfZmqState',d.esf_zmq);
+  el('auxFeed').hidden=!d.merged;
   el('restartLock').hidden=!d.locked;
   el('restartKey').required=!!d.locked;
   const local=d.miner_host.startsWith('127.');
@@ -127,6 +138,7 @@ async function refresh(){
   if(initial&&d.status==='Open settings')await settings();
   initial=false;
  }catch{
+  showFeed('zmqState');showFeed('esfZmqState');
   el('auxPayouts').hidden=true;
   el('mergeStatus').textContent='Unknown';
   el('mergeStats').hidden=true;
@@ -153,7 +165,7 @@ function showAux(){
   const input=item.querySelector('input');
   if(input){
    input.disabled=!enabled;
-   input.required=enabled&&(input.type!=='password'||!original.esf_rpcurl);
+   input.required=enabled&&input.name!=='esf_zmq_port'&&(input.type!=='password'||!original.esf_rpcurl);
   }
  }
 }
@@ -168,7 +180,10 @@ function selectPayout(){
  el('payoutHint').textContent='Pool port: '+fields.pool_port.value+
   (coin!=='esf'&&el('auxEnabled').checked?' · ESF: '+(fields.payout_mode.value==='surge'?original.surge_ports.esf:original.presets.esf.pool_port):'');
 }
-fields.payout_mode.onchange=selectPayout;
+form.addEventListener('change',e=>{
+ if(e.target.name==='payout_mode')selectPayout();
+ if(e.target.name==='coin')selectCoin();
+});
 fields.pool_port.oninput=selectPayout;
 function selectCoin(){
  form.dataset.coin=fields.coin.value.toUpperCase();
@@ -181,12 +196,9 @@ function selectCoin(){
  showAux();
  for(const k of ['pool_host','pool_port','pool_pubkey'])fields[k].value=same?original[k]:preset?.[k]??'';
  selectPayout();
- form.querySelector('details').open=!same;
+ fields.zmq_port.value=same?original.zmq_port||'':'';
+ el('primaryNode').title=names[fields.coin.value];
  el('hint').textContent=preset?'Use a synced '+fields.coin.value.toUpperCase()+' node. For a separate miner, enter the private LAN IP of this computer.':'Experimental profile. Requires a matching FalconLink server, key and port. Do not use a BLAKE2b endpoint.';
-}
-function coins(){
- el('coin').replaceChildren(...Object.entries(original.profiles).filter(([,v])=>v===el('algo').value).map(([k])=>new Option(k.toUpperCase()+' · '+names[k],k)));
- selectCoin();
 }
 async function settings(){
  const response=await fetch('/settings',{headers:{'X-Settings-Key':access}});
@@ -200,12 +212,9 @@ async function settings(){
  unlock.close();
  el('remove').hidden=!original.locked;
  form.reset();el('error').textContent='';
- el('algo').replaceChildren(new Option('BLAKE2b','BLAKE2b'));
- coins();
  for(const [k,v] of Object.entries(original))if(fields[k])fields[k].value=v;
  selectCoin();dialog.showModal();
 }
-el('algo').onchange=coins;el('coin').onchange=selectCoin;
 el('gateway-config').onclick=settings;el('close').onclick=()=>dialog.close();
 dialog.onclose=()=>{access='';form.reset()};
 form.onsubmit=async event=>{
