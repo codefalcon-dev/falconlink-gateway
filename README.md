@@ -16,9 +16,16 @@
 
 FalconLink-Gateway connects **BLAKE2b** miners to CodeFalcon Pool on **XBT, XBTC and ESF**. Your node chooses transactions. FalconLink-Gateway adds the pool’s payout instructions, checks the candidate with your node and sends work to miners on your LAN. Your ASIC talks to the gateway, not to the public pool port.
 
-![FalconLink-Gateway v0.9.0 showing Settings, 10-minute hashrate, connected clients and block payouts](docs/dashboard-v0.9.0.png)
+![FalconLink-Gateway v0.9.1 showing Settings, 10-minute hashrate, connected clients and block payouts](docs/dashboard-v0.9.1.png)
 
-*FalconLink-Gateway v0.9.0 · BLAKE2b dashboard · local ESF node and merged mining status under Pool link, per-miner VarDiff, client stats and verified job details. Test session with illustrative hashrate, wallet payouts and pool fee, not a payment.*
+*FalconLink-Gateway v0.9.1 · BLAKE2b dashboard · Settings labels the primary node by coin · local ESF node and merged mining status under Pool link, per-miner VarDiff, client stats and verified job details. Test session with illustrative hashrate, wallet payouts and pool fee, not a payment.*
+<details><summary>Settings · Primary node selection</summary>
+
+![FalconLink-Gateway v0.9.1 settings showing the XBT node fields](docs/settings-v0.9.1.png)
+
+The RPC heading follows the selected coin: XBT, XBTC or ESF.
+</details>
+
 
 ## Quick start
 

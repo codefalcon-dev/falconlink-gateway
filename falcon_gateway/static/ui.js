@@ -142,6 +142,7 @@ function showAux(){
 }
 el('auxEnabled').onchange=showAux;
 function selectCoin(){
+ el('primaryNode').textContent=fields.coin.value.toUpperCase();
  const same=fields.coin.value===original.coin;
  const preset=original.presets[fields.coin.value];
  fields.wallet.value=same?original.wallet:'';
