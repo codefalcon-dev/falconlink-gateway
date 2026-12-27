@@ -21,6 +21,18 @@ CONFIG = (b"\0\x14" + bytes(20), bytes(4), b"/pool.codefalcon.dev/", 14)
 
 
 class GatewayTests(unittest.IsolatedAsyncioTestCase):
+    async def test_drs_only_at_hello_extension_boundary(self):
+        from nacl.public import SealedBox
+        from unittest.mock import AsyncMock
+        server, client = Identity(), Identity()
+        for padding, drs in ((b"DRS\x01\x02", True), (b"xDRS\x01", False), (bytes(128), False)):
+            channel = Channel(None, None)
+            hello = client.public + Identity().public + b"Gateway\0\xfe" + bytes(4) + padding
+            payload = SealedBox(server.secret.public_key).encrypt(client.signed(hello))
+            channel.read = AsyncMock(return_value=(1, 3, payload))
+            channel.frame = AsyncMock()
+            self.assertIs(await channel.accept(server), drs)
+
     def test_optional_merged_settings(self):
         import json
         from pathlib import Path

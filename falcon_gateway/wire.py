@@ -129,6 +129,9 @@ class Channel:
             2, 3, SealedBox(PublicKey(self.peer[32:])).encrypt(identity.signed(reply))
         )
 
+        # DRS clients require a v3 configuration even on classic framing.
+        return hello[end + 6:end + 10] == b"DRS\x01"
+
     async def send(self, data, cmd=5):
         if self.server:
             data = self.session.signed(data)
