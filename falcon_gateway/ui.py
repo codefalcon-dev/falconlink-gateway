@@ -69,6 +69,19 @@ POOL_PRESETS = {
 }
 
 
+SURGE_PORTS = {"xbt": 28925, "xbtc": 28927, "esf": 28928}
+
+
+def payout_endpoint(coin, mode, link):
+    # Upgrade known presets only, leaving private servers and custom keys intact.
+    preset = POOL_PRESETS.get(coin)
+    if preset and link.get("pool_pubkey") == preset["pool_pubkey"] and link.get("pool_port") in (
+        preset["pool_port"], SURGE_PORTS[coin]
+    ):
+        return dict(link, pool_port=SURGE_PORTS[coin] if mode == "surge" else preset["pool_port"])
+    return link
+
+
 LEGACY_XBT_MERGED = dict(POOL_PRESETS["xbt"], pool_port=28919,
                   pool_pubkey="d43ea5df347287d2771136abcb714207f465904654f2f27b73d165fd24bd08bdca7b279837208efb685721764d8fa26437522adfe91b558a97b1d6ac252d920e")
 
@@ -98,6 +111,7 @@ def safe_config(cfg):
         listen_port=cfg["stratum"]["listen_port"],
         profiles=PROFILES,
         presets=POOL_PRESETS,
+        surge_ports=SURGE_PORTS,
         locked=bool(cfg.get("settings_lock")),
         difficulty=max(2048, cfg["stratum"].get("difficulty", 2048)),
         **{k: cfg["falconlink"][k] for k in ("pool_host", "pool_port", "pool_pubkey")},
@@ -174,6 +188,7 @@ def updated(old, fields):
     check(re.fullmatch(r"[ -~]{0,32}", miner_tag))
     mode = fields.get("payout_mode", cfg.get("mining", {}).get("payout_mode", "tides"))
     check(mode in ("tides", "surge"))
+    cfg["falconlink"] = payout_endpoint(coin, mode, cfg["falconlink"])
     cfg["mining"] = {
         "payout_mode": mode,
         "coin": coin,

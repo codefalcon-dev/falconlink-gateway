@@ -82,7 +82,12 @@ class GatewayTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(safe_config(saved)["payout_mode"], "tides")
         surge = updated(saved, dict(safe_config(saved), payout_mode="surge"))
         self.assertEqual(Gateway(surge).payout_mode, "surge")
-        self.assertEqual(surge["falconlink"], saved["falconlink"])
+        self.assertEqual(surge["falconlink"], dict(saved["falconlink"], pool_port=28927))
+        self.assertEqual(updated(surge, dict(safe_config(surge), payout_mode="tides"))["falconlink"], saved["falconlink"])
+        for ticker, port in (("xbt", 28925), ("xbtc", 28927), ("esf", 28928)):
+            old = dict(config, mining=dict(coin=ticker, payout_mode="surge", pool_address="example"),
+                       falconlink=dict(POOL_PRESETS[ticker], pool_host="192.168.1.2"))
+            self.assertEqual(Gateway(old).cfg["falconlink"], dict(old["falconlink"], pool_port=port))
         with self.assertRaises(ValueError):
             updated(saved, dict(safe_config(saved), payout_mode="unknown"))
         self.assertNotIn("secret", str(safe_config(saved)))

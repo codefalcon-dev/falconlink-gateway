@@ -18,7 +18,7 @@ import requests
 
 from . import __version__, merged
 from .outbox import Outbox, drain
-from .ui import POOL_PRESETS, LEGACY_XBT_MERGED, dashboard, save
+from .ui import SURGE_PORTS, payout_endpoint, POOL_PRESETS, LEGACY_XBT_MERGED, dashboard, save
 from .wire import Channel, check
 from .work import (
     CHECKPOINTS,
@@ -110,7 +110,9 @@ def merged_enabled(coin, pool):
 
 def reports_enabled(coin, pool):
     preset = POOL_PRESETS.get(coin)
-    if not preset or any(pool.get(k) != preset[k] for k in ("pool_port", "pool_pubkey")):
+    if not preset or pool.get("pool_pubkey") != preset["pool_pubkey"] or pool.get("pool_port") not in (
+        preset["pool_port"], SURGE_PORTS[coin]
+    ):
         return False
     host = pool.get("pool_host")
     if host == preset["pool_host"]:
@@ -133,10 +135,12 @@ class Gateway:
         keys = ("pool_port", "pool_pubkey")
         if self.coin == "xbt" and all(link.get(k) == LEGACY_XBT_MERGED[k] for k in keys):
             config = dict(config, falconlink={**link, **{k: POOL_PRESETS["xbt"][k] for k in keys}})
-        self.cfg = config
         self.blake = PROFILES[self.coin] == "BLAKE2b"
         self.payout_mode = config["mining"].get("payout_mode", "tides")
         check(self.payout_mode in ("tides", "surge"))
+        if "falconlink" in config:
+            config = dict(config, falconlink=payout_endpoint(self.coin, self.payout_mode, config["falconlink"]))
+        self.cfg = config
         self.miner_tag = config["mining"].get("miner_tag", "FalconLink")
         check(re.fullmatch(r"[ -~]{0,32}", self.miner_tag))
         self.aux_wallet = config["mining"].get("esf_address", "")

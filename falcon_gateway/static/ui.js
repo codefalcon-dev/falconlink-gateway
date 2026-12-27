@@ -142,6 +142,17 @@ function showAux(){
  }
 }
 el('auxEnabled').onchange=showAux;
+function selectPayout(){
+ const coin=fields.coin.value,preset=original.presets[coin];
+ if(!preset)return;
+ const surge=original.surge_ports[coin];
+ if(fields.pool_pubkey.value===preset.pool_pubkey&&[preset.pool_port,surge].includes(Number(fields.pool_port.value))){
+  fields.pool_port.value=fields.payout_mode.value==='surge'?surge:preset.pool_port;
+ }
+ el('payoutHint').textContent='Pool port: '+fields.pool_port.value+' · Merged ESF stays on TIDES.';
+}
+fields.payout_mode.onchange=selectPayout;
+fields.pool_port.oninput=selectPayout;
 function selectCoin(){
  el('primaryNode').textContent=fields.coin.value.toUpperCase();
  const same=fields.coin.value===original.coin;
@@ -151,6 +162,7 @@ function selectCoin(){
  el('auxEnabled').checked=!!fields.esf_address.value;
  showAux();
  for(const k of ['pool_host','pool_port','pool_pubkey'])fields[k].value=same?original[k]:preset?.[k]??'';
+ selectPayout();
  form.querySelector('details').open=!same;
  el('hint').textContent=preset?'Use a synced '+fields.coin.value.toUpperCase()+' node. For a separate miner, enter the private LAN IP of this computer.':'Experimental profile. Requires a matching FalconLink server, key and port. Do not use a BLAKE2b endpoint.';
 }
