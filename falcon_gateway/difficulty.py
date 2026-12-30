@@ -1,3 +1,5 @@
+# Copyright (c) 2026 CodeFalcon
+# SPDX-License-Identifier: MIT
 """Local SV1 targets are independent of the negotiated pool exponent."""
 import re
 from decimal import Decimal

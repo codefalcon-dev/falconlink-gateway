@@ -1,3 +1,5 @@
+# Copyright (c) 2026 CodeFalcon
+# SPDX-License-Identifier: MIT
 """aux2: local ESF transaction selection with a pool-assigned payout split.
 
 Only consensus fields and transactions cross the link. The two sides build

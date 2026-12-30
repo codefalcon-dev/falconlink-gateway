@@ -1,3 +1,5 @@
+# Copyright (c) 2026 CodeFalcon
+# SPDX-License-Identifier: MIT
 """Local-only control plane. Never send stored RPC credentials to the browser."""
 
 import asyncio

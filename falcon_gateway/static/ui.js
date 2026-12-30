@@ -1,3 +1,5 @@
+// Copyright (c) 2026 CodeFalcon
+// SPDX-License-Identifier: MIT
 const el=id=>document.getElementById(id);
 const form=el('config'), dialog=el('dialog'), fields=form.elements;
 const amount=(n,coin)=>(n/1e8).toLocaleString('en-US',{maximumFractionDigits:8})+' '+coin;

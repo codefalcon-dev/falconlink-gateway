@@ -1,3 +1,5 @@
+# Copyright (c) 2026 CodeFalcon
+# SPDX-License-Identifier: MIT
 import sqlite3
 import tempfile
 import unittest

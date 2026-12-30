@@ -1,3 +1,5 @@
+# Copyright (c) 2026 CodeFalcon
+# SPDX-License-Identifier: MIT
 """Public miner discovery. No RPC, wallet, worker or authentication fields."""
 from . import __version__
 from .difficulty import settings

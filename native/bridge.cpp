@@ -1,3 +1,5 @@
+// Copyright (c) 2026 CodeFalcon
+// SPDX-License-Identifier: MIT
 // Thin C ABI around the unmodified BitcoinIII Core consensus implementation.
 #include <bc3/bc3.hpp>
 #include <cstring>

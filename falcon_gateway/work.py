@@ -1,3 +1,5 @@
+# Copyright (c) 2026 CodeFalcon
+# SPDX-License-Identifier: MIT
 """XBT header v2, coinbase and job serialization. No wallet keys required."""
 
 from hashlib import blake2b, sha256

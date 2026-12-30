@@ -1,3 +1,5 @@
+# Copyright (c) 2026 CodeFalcon
+# SPDX-License-Identifier: MIT
 """Use the upstream BitcoinIII-Core BC3Hash implementation, only for BC3."""
 import ctypes
 from functools import lru_cache

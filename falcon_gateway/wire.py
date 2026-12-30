@@ -1,3 +1,5 @@
+# Copyright (c) 2026 CodeFalcon
+# SPDX-License-Identifier: MIT
 """FalconLink: encrypted DATUM v1 transport. One reader per channel."""
 
 import secrets

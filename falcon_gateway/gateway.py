@@ -1,3 +1,5 @@
+# Copyright (c) 2026 CodeFalcon
+# SPDX-License-Identifier: MIT
 """Local pooled-only gateway. The node chooses transactions, the pool supplies payouts."""
 
 import argparse

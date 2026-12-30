@@ -1,4 +1,6 @@
 #!/usr/bin/env bash
+# Copyright (c) 2026 CodeFalcon
+# SPDX-License-Identifier: MIT
 # Build against the pinned upstream BitcoinIII-Core tree.
 set -euo pipefail
 src=$(realpath "${1:?pass the path to a clean BitcoinIII-Core checkout}")

@@ -1,1 +1,3 @@
-__version__ = "0.16.1"
+# Copyright (c) 2026 CodeFalcon
+# SPDX-License-Identifier: MIT
+__version__ = "0.16.2"

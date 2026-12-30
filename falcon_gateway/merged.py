@@ -1,3 +1,5 @@
+# Copyright (c) 2026 CodeFalcon
+# SPDX-License-Identifier: MIT
 """Independent, optional ESF channel. No node credentials or primary wallet sent."""
 import asyncio
 import logging

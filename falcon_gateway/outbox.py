@@ -1,3 +1,5 @@
+# Copyright (c) 2026 CodeFalcon
+# SPDX-License-Identifier: MIT
 """Crash-safe winning submissions. No RPC credentials or ordinary shares."""
 import asyncio
 import logging

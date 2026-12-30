@@ -1,3 +1,5 @@
+# Copyright (c) 2026 CodeFalcon
+# SPDX-License-Identifier: MIT
 """Offline Stratum sessions with fixture jobs and a simulated pool ACK."""
 import asyncio
 import json

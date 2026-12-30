@@ -1,3 +1,5 @@
+# Copyright (c) 2026 CodeFalcon
+# SPDX-License-Identifier: MIT
 """ZMQ is a wake-up hint only. RPC remains authoritative for both chains."""
 import asyncio
 import logging

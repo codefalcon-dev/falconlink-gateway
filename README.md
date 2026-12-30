@@ -1,3 +1,4 @@
+<!-- Copyright (c) 2026 CodeFalcon | SPDX-License-Identifier: MIT -->
 <div align="center">
 
 <img src="falcon_gateway/static/codefalcon.png" width="68" alt="CodeFalcon">
@@ -16,14 +17,14 @@
 
 FalconLink-Gateway connects **BLAKE2b** miners on **XBT, XBTC and ESF**, **SHA3-256T** miners on **FJAR** and **BC3Hash** miners on **BC3** to CodeFalcon Pool. Your node chooses transactions. FalconLink-Gateway adds the pool’s payout instructions, checks the candidate with your node and sends work to miners on your LAN. Your ASIC talks to the gateway, not to the public pool port.
 
-![FalconLink-Gateway v0.16.1 showing BC3 VarDiff, fixed targets and block payouts](docs/dashboard-v0.16.1.png)
+![FalconLink-Gateway v0.16.2 showing BC3 VarDiff, fixed targets and block payouts](docs/dashboard-v0.16.2.png)
 
-*FalconLink-Gateway v0.16.1 · The You badge identifies your payout. Miner setup shows the local Stratum URL and TCP port to forward for remote miners. Example session only, not a payment.*
+*FalconLink-Gateway v0.16.2 · The You badge identifies your payout. Miner setup shows the local Stratum URL and TCP port to forward for remote miners. Example session only, not a payment.*
 <details><summary>Settings · BitcoinIII and automatic port selection</summary>
 
-![FalconLink-Gateway v0.16.1 settings showing initial and minimum difficulty](docs/settings-v0.16.1.png)
+![FalconLink-Gateway v0.16.2 settings showing initial and minimum difficulty](docs/settings-v0.16.2.png)
 
-FalconLink-Gateway v0.16.1 · BC3Hash with initial difficulty 0.0008 and minimum 0.0001. Example settings only.
+FalconLink-Gateway v0.16.2 · BC3Hash with initial difficulty 0.0008 and minimum 0.0001. Example settings only.
 </details>
 
 
