@@ -25,10 +25,10 @@
 <aside><div class=bar><h2><b>//</b> Miner setup</h2><small id=scope></small></div>
 <dl><dt>Stratum URL</dt><dd><button class=copy id=endpoint></button></dd>
 <dt>Username</dt><dd><button class=copy id=username></button></dd>
-<dt>Password</dt><dd>x</dd></dl><div class=note>One payout address per coin. Use a different worker name for each miner.</div><div class=note id=lan></div><div class=note id=attempt></div></aside>
+<dt>Password</dt><dd>x · VarDiff / d=… · FixDiff</dd></dl><div class=note>One payout address per coin. Use a different worker name for each miner.</div><div class=note id=lan></div><div class=note id=attempt></div></aside>
 <aside><div class=bar><h2><b>//</b> Pool link</h2><small id=linkstate></small></div>
 <dl><dt>Pool</dt><dd id=upstream></dd><dt>Primary payout</dt><dd id=payoutMode></dd><dt>Node ZMQ</dt><dd id=zmqState>—</dd><dt>Coinbase tag</dt><dd id=tag></dd>
-<dt>Secondary / Miner Tag</dt><dd id=secondary></dd><dt>Initial / minimum</dt><dd id=effective></dd></dl><div class=note id=floor></div>
+<dt>Secondary / Miner Tag</dt><dd id=secondary></dd><dt>VarDiff · initial / min</dt><dd id=effective></dd></dl><div class=note id=floor></div>
 </aside>
 <aside id=mergePanel hidden>
 <div class=bar><h2><span class=token>ESF</span> · Merged mining</h2><small id=mergeStatus role=status></small></div>
@@ -38,7 +38,7 @@
 </aside>
 </div>
 <aside><div class=bar><h2><b>//</b> Clients</h2><small id=diff></small></div>
-<div class=scroll><table><thead><tr><th>Worker</th><th>Hashrate · 10m</th><th>Difficulty</th><th>Agent</th><th>Client IP</th><th>Connected</th><th>Accepted</th><th>Rejected</th><th>Last share</th></tr></thead><tbody id=clients></tbody></table></div>
+<div class=scroll><table><thead><tr><th>Worker</th><th>Hashrate · 10m</th><th>Difficulty</th><th>Agent</th><th>Client IP</th><th>Connected</th><th>Pool accepted</th><th>Local only</th><th>Rejected</th><th>Last share</th></tr></thead><tbody id=clients></tbody></table></div>
 <p id=empty>No clients connected. Point your miner at this gateway’s LAN address.</p></aside>
 <aside class=payouts><div><div class=bar><h2><span id=primarySymbol class=token></span> · Block payouts</h2><small id=reward></small></div>
 <div class=split id=split></div><div class=outputs id=outputs></div>
@@ -85,8 +85,9 @@
 <label>Local port<input type=number name=listen_port min=1024 max=65535 required></label>
 <label class=wide>Secondary / Miner Tag<input name=miner_tag maxlength=32 pattern="[ -~]{0,32}" placeholder="No secondary tag"></label>
 <div class="wide note">Public on mined blocks. Up to 32 printable ASCII characters. Leave blank to omit.</div>
-<label class=wide><span id="diffLabel">VarDiff · initial / minimum difficulty</span><select name=difficulty id=difficulty></select></label>
-<div class="wide note">The pool minimum applies if higher.</div>
+<label><span id="diffLabel">Initial difficulty</span><input name=difficulty id=difficulty type=number min=0.0001 max=4503599627370496 step=0.0001 required></label>
+<label>Minimum difficulty<input name=minimum_difficulty type=number min=0.0001 max=4503599627370496 step=0.0001 required></label>
+<div class="wide note">VarDiff starts at the initial value and adjusts per miner. Password d= sets a fixed target. Only shares meeting the upstream target earn pool credit.</div>
 </fieldset>
 <fieldset><legend>04 / Settings access · Optional</legend>
 <label>New settings password<input type=password name=new_password maxlength=256 autocomplete=new-password placeholder="Blank to keep"></label>

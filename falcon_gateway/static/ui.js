@@ -45,7 +45,7 @@ function diagnostics(d){
  el('headerStats').closest('details').hidden=!j;
  rows('jobStats',j?[['Height',n(d.height)],['Block value',amount(d.reward,d.coin)],['Difficulty',n(j.difficulty)],
   ['Transactions',n(j.transactions)],['Transaction size',n(j.size)+' B'],['Weight',n(j.weight)],['SigOps',n(j.sigops)],
-  ['Verified',new Date(j.created*1000).toLocaleString()]]:[]);
+  ['Verified',new Date(j.created*1000).toLocaleString('en-GB',{hour12:false}).replaceAll('/', '-' )]]:[]);
  rows('headerStats',j?[['Previous block',j.previous],['Target',j.target],['Witness',j.witness],['Version','0x'+j.version.toString(16)+' · '+j.version],
   ['Bits',j.bits],['Time / min',j.time+' / '+(j.minimum??'—')],['Limits','Size '+n(j.limits[0])+' · Weight '+n(j.limits[1])+' · SigOps '+n(j.limits[2])]]:[]);
 }
@@ -105,18 +105,19 @@ async function refresh(){
    ?d.coin+' + ESF · '+el('payoutMode').textContent
    :!d.aux_local?'Set ESF node in Settings':d.online?(d.aux_status||'Waiting for ESF work')+' · '+d.coin+' only':'Waiting for a pool job';
   el('secondary').textContent=d.miner_tag||'—';
-  el('effective').textContent=d.difficulty?.toLocaleString()||'Waiting for work';
-  el('floor').textContent='Requested: '+d.requested.toLocaleString()+' · Pool minimum: '+(d.minimum?.toLocaleString()||'—');
+  el('effective').textContent=n(d.requested)+' / '+n(d.minimum_difficulty);
+  el('floor').textContent='Pool minimum: '+n(d.minimum)+' · Local-only shares do not earn pool credit.';
   el('state').textContent=d.online?'Online':d.status;
   el('state').className=d.online?'up':'';
   for(const key of ['height','accepted','rejected'])el(key).textContent=d[key]?.toLocaleString()??'—';
   el('rate').textContent=hashrate(d.hashrate);
   el('count').textContent=d.clients.length;
-  el('diff').textContent=d.difficulty?(d.coin==='FJAR'?'Fixed difficulty':'VarDiff · 10s target'):'';
+  el('diff').textContent=d.difficulty?'VarDiff · 10s target / FixDiff · d=':'';
   el('empty').hidden=!!d.clients.length;
   el('clients').replaceChildren(...d.clients.map(c=>{
    const row=document.createElement('tr');
-   for(const v of [c.worker||'Authorizing…',hashrate(c.hashrate),c.difficulty?.toLocaleString()||d.difficulty?.toLocaleString()||"—",c.agent||'—',c.ip,duration(c.since),c.accepted,c.rejected,c.last?new Date(c.last*1000).toLocaleTimeString():'—'])row.append(item('td',v));
+   row.title='Upstream difficulty: '+n(c.pool_difficulty);
+   for(const v of [c.worker||'Authorizing…',hashrate(c.hashrate),c.difficulty?(c.diff_mode==='FIXED'?'FixDiff ':'VarDiff ')+n(c.difficulty):'—',c.agent||'—',c.ip,duration(c.since),c.accepted,c.local_only||0,c.rejected,c.last?new Date(c.last*1000).toLocaleTimeString():'—'])row.append(item('td',v));
    return row;
   }));
   document.body.dataset.coin=d.coin;
@@ -191,10 +192,16 @@ function selectCoin(){
  const same=fields.coin.value===original.coin;
  const fjar=fields.coin.value==='fjar',minimum=fjar?1:2048;
  el('algorithm').textContent=original.profiles[fields.coin.value];
- fields.difficulty.replaceChildren();
- for(let n=minimum;n<=2**52;n*=2)fields.difficulty.add(new Option(n.toLocaleString('en-US'),n));
  fields.difficulty.value=same?original.difficulty:minimum;
- el('diffLabel').textContent=fjar?'Fixed difficulty · FJAR units':'VarDiff · initial / minimum difficulty';
+ fields.minimum_difficulty.value=same?original.minimum_difficulty:(fjar?0.0001:2048);
+ el('diffLabel').textContent=fjar?'Initial difficulty · FJAR units':'Initial difficulty';
+ fields.minimum_difficulty.max=fields.difficulty.value;
+ fields.difficulty.oninput=()=>{
+  const initial=fields.difficulty.valueAsNumber;
+  if(!fields.difficulty.validity.valid)return;
+  fields.minimum_difficulty.max=initial;
+  if(fields.minimum_difficulty.valueAsNumber>initial)fields.minimum_difficulty.value=initial;
+ };
  fields.wallet.placeholder=fjar?'FJAR CashAddr or CodeQuantum':'Payout address';
  const preset=original.presets[fields.coin.value];
  fields.wallet.value=same?original.wallet:'';

@@ -18,6 +18,7 @@ from aiohttp import web
 
 from . import __version__
 from .wire import check
+from .difficulty import settings as difficulty_settings
 from .work import PROFILES, share_unit
 
 ROOT = Path(__file__).with_name("static")
@@ -124,7 +125,8 @@ def safe_config(cfg):
         presets=POOL_PRESETS,
         surge_ports=SURGE_PORTS,
         locked=bool(cfg.get("settings_lock")),
-        difficulty=cfg["stratum"].get("difficulty", 1) if cfg["mining"].get("coin") == "fjar" else max(2048, cfg["stratum"].get("difficulty", 2048)),
+        difficulty=difficulty_settings(cfg["mining"].get("coin", "xbt"), cfg["stratum"])[0],
+        minimum_difficulty=difficulty_settings(cfg["mining"].get("coin", "xbt"), cfg["stratum"])[1],
         **{k: cfg["falconlink"][k] for k in ("pool_host", "pool_port", "pool_pubkey")},
     )
 
@@ -184,10 +186,8 @@ def updated(old, fields):
         "pool_pubkey": fields["pool_pubkey"],
     }
     cfg["stratum"] = {"listen_addr": str(ip), "listen_port": int(fields["listen_port"])}
-    minimum = 1 if coin == "fjar" else 2048
-    difficulty = int(fields.get("difficulty", minimum))
-    check(minimum <= difficulty <= 2**52 and not difficulty & (difficulty - 1))
-    cfg["stratum"]["difficulty"] = difficulty
+    initial, minimum = difficulty_settings(coin, fields)
+    cfg["stratum"].update(difficulty=initial, minimum_difficulty=minimum)
     password = fields.get("new_password", "")
     if password:
         check(
@@ -324,6 +324,7 @@ async def dashboard(controller, port):
                 else None,
                 minimum=(1 << g.pool_config[3]) if g.pool_config else None,
                 requested=g.difficulty,
+                minimum_difficulty=g.minimum_difficulty,
                 payout_mode=g.payout_mode,
                 upstream=g.cfg["falconlink"]["pool_host"]
                 + ":"

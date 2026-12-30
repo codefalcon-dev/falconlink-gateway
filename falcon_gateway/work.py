@@ -229,8 +229,9 @@ class Job:
         )
 
     def notify(self, clean):
-        size = (224 - self.exp + 7) // 8
-        word = ((1 << (224 - self.exp)) - 1) >> (8 * (size - 3))
+        limit = getattr(self, "local_target", 1 << (224 - self.exp)) - 1
+        size = (limit.bit_length() + 7) // 8
+        word = limit >> (8 * (size - 3))
         if word & 0x800000:
             size, word = size + 1, word >> 8
         return [
@@ -386,6 +387,13 @@ class ClassicJob(Job):
         self.coin = coin
         self.version = t["version"]
         self.b1 = self.coinbase[: len(self.b1)]
+
+    def with_exponent(self, exp):
+        variant = super().with_exponent(exp)
+        if variant is not self:
+            # SV1 hashes b1 + extranonce + b2, not the placeholder coinbase.
+            variant.b1 = variant.coinbase[:len(variant.b1)]
+        return variant
 
     def notify(self, clean):
         prev = b"".join(self.prev[i : i + 4][::-1] for i in range(0, 32, 4))

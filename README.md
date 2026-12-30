@@ -16,12 +16,12 @@
 
 FalconLink-Gateway connects **BLAKE2b** miners on **XBT, XBTC and ESF** and **SHA3-256T** miners on **FJAR** to CodeFalcon Pool. Your node chooses transactions. FalconLink-Gateway adds the pool’s payout instructions, checks the candidate with your node and sends work to miners on your LAN. Your ASIC talks to the gateway, not to the public pool port.
 
-![FalconLink-Gateway v0.14.2 showing Settings, 10-minute hashrate, connected clients and block payouts](docs/dashboard-v0.14.2.png)
+![FalconLink-Gateway v0.15.0 showing FJAR VarDiff, fixed targets and block payouts](docs/dashboard-v0.15.0.png)
 
-*FalconLink-Gateway v0.14.2 · FJAR uses standard difficulty-one work for hashrate estimates. Primary and merged ZMQ status, live client stats and side-by-side XBT and ESF payouts. Example session only, not a payment.*
+*FalconLink-Gateway v0.15.0 · Per-client VarDiff and FixDiff, separate pool and local-only counts, and FJAR block payouts. Example session only, not a payment.*
 <details><summary>Settings · FalconLink Surge and automatic port selection</summary>
 
-![FalconLink-Gateway v0.14.2 settings showing XBT Surge on port 28925 with ESF Surge on 28928](docs/settings-v0.14.2.png)
+![FalconLink-Gateway v0.15.0 settings showing initial and minimum difficulty](docs/settings-v0.15.0.png)
 
 Select a coin and payout plan with the highlighted buttons. Pool connection settings stay visible alongside the optional node notification ports.
 </details>
@@ -29,7 +29,7 @@ Select a coin and payout plan with the highlighted buttons. Pool connection sett
 
 ## Decentralized mining · Choose your payout
 
-Your node selects transactions. The gateway builds the block and the pool verifies work and calculates payouts. In **Settings → Primary payout**, choose **TIDES** (default, rolling 8 × difficulty) or **Surge** for XBT, XBTC or ESF. The gateway selects the dedicated TCP port automatically and keeps the same public key.
+Your node selects transactions. The gateway builds the block and the pool verifies work and calculates payouts. In **Settings → Primary payout**, choose **TIDES** (default, rolling 8 × difficulty) or **Surge** for XBT, XBTC, ESF or FJAR. The gateway selects the dedicated TCP port automatically and keeps the same public key.
 
 | Primary | FalconLink TIDES | FalconLink Surge |
 | --- | ---: | ---: |
@@ -85,7 +85,7 @@ Under **Settings**, enter the node’s **ZMQ hashblock port**. The gateway uses 
 
 ## FJAR · SHA3-256T
 
-Use a synced FJARCODE node (pruning is supported). Select **FJAR** and enter your **CashAddr or CodeQuantum** payout address. Use that exact address as your Stratum V1 username, optionally followed by `.worker01`. Connect a SHA3-256T miner to the gateway, not the pool. Fixed difficulty defaults to 1 (approximately 4.295 billion hashes per share on average). ESF merged mining and DATUM are not available on this route.
+Use a synced FJARCODE node (pruning is supported). Select **FJAR** and enter your **CashAddr or CodeQuantum** payout address. Use that exact address as your Stratum V1 username, optionally followed by `.worker01`. Connect a SHA3-256T miner to the gateway, not the pool. Initial difficulty defaults to 1 (approximately 4.295 billion hashes per share on average). ESF merged mining and DATUM are not available on this route.
 
 ## BLAKE2b coins
 
@@ -128,19 +128,23 @@ primary job; check the ESF FalconLink pool view for ESF payouts.
 | Panel | What to look for |
 |:--|:--|
 | **Miner setup** | Copy the Stratum URL and worker login into your miner. A loopback address only works on the gateway computer. |
-| **Pool link** | Authenticated connection status, upstream host, received coinbase tag and difficulty. BLAKE2b initial and minimum difficulty default to 2,048. You can select a higher power of two in Settings. A higher pool minimum takes precedence. |
+| **Pool link** | Authenticated connection status, upstream host, received coinbase tag and difficulty. BLAKE2b initial and minimum difficulty default to 2,048. Initial and minimum are separate settings. The pool minimum governs upstream credit, not the local start value. |
 | **Hashrate** | Estimated from accepted work over the last 10 minutes, or since startup for a new session. Each client uses its own connection time. Recent work from disconnected clients still counts toward the gateway total until it expires. |
 | **Clients** | One row per TCP client, including those waiting for authorization. Check worker, current difficulty, agent, local IP, uptime, accepted and rejected shares, and last submission. |
 | **Block payouts** | The active job’s copyable payout addresses, amounts and percentages. If the node cannot resolve a unique address, the raw output script is shown. The 1% fee is labeled **Pool fee**. Other amounts are labeled **Pool output** because they may include more than the fee. |
 | **Settings** | Node, payout address, miner listener and pool key. Saving reconnects local miners. An unchanged RPC login can keep its stored password. |
 
-**VarDiff** adjusts each BLAKE2b miner independently, targeting roughly one accepted share every 10 seconds. It steps up or down by a factor of two on new jobs. Earlier jobs keep their original difficulty while valid. The gateway counts local rejects separately from pool rejects. CodeFalcon’s XBTC and ESF dashboards show pool rejects over 24 hours, not the gateway session total.
+**VarDiff** adjusts each miner independently, including FJAR, targeting roughly one accepted share every 10 seconds. It steps up or down by a factor of two on new jobs. Earlier jobs keep their original difficulty while valid. The gateway counts local rejects separately from pool rejects. CodeFalcon’s XBTC and ESF dashboards show pool rejects over 24 hours, not the gateway session total.
+
+**Initial and minimum difficulty** accept values from 0.0001 to 2^52 with up to four fractional digits. Set the minimum no higher than the initial value. FJAR starts at 1 with a default local minimum of 0.0001. Use password `x` for VarDiff or `d=8` for fixed difficulty 8. An explicit `d=` overrides both local defaults. Network and auxiliary block targets still take priority so winning work is not skipped.
+
+**Local vs. pool work.** The encrypted pool protocol commits an integer power of two in the job. For a lower or intermediate local difficulty, the upstream target is the next supported power of two at or above the pool minimum. Only qualifying shares go to the pool. Easier shares are acknowledged locally and help estimate hashrate but earn no pool credit. Hover over the client row to see upstream difficulty. Very low settings can overload a fast miner or gateway.
 
 **Restart** (beside Settings) asks for confirmation and your settings password if configured. It restarts the mining connections and resets session counters without changing saved settings or the pool’s work ledger. The dashboard stays open.
 
 **Secondary / Miner Tag** defaults to `FalconLink`. Set up to 32 printable ASCII characters or clear it in Settings. This tag is public in a mined block’s coinbase; do not put private information there. It does not replace the pool tag.
 
-For CodeFalcon’s pinned endpoints (including private RFC 1918 IPv4 addresses with the same coin-specific port and public key) the gateway separately reports a receipt for an accepted share, a random session identifier, the worker name, miner agent, session rejection count, public secondary tag and gateway version to the pool over HTTPS. Use a public worker name. Reports never change credits or payouts and are not required for mining. Other gateways can continue using the XBT DATUM connection without reporting.
+For CodeFalcon’s pinned endpoints (including private RFC 1918 IPv4 addresses with the same coin-specific port and public key) the gateway separately reports a receipt for an accepted share, a random session identifier, the worker name, miner agent, session rejection count, difficulty mode (never the miner password), public secondary tag and gateway version to the pool over HTTPS. Use a public worker name. Reports never change credits or payouts and are not required for mining. Other gateways can continue using the XBT DATUM connection without reporting.
 
 **A share is not a balance.** XBT TIDES uses an 8× difficulty rolling work window and a 1% pool fee. A payout requires an accepted block. See the [pool guide](https://pool.codefalcon.dev/guide/?coin=xbt) for output limits and settlement details.
 

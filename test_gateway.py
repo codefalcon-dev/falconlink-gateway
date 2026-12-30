@@ -458,6 +458,6 @@ class DashboardTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(authorized(locked, base64.b64encode(b"wrong").decode()))
         form.update(new_password="", remove_password=True)
         self.assertTrue(authorized(updated(locked, form), None))
-        for n in (0, -1, 1024, 2049, 1 << 53):
+        for n in (0, -1, 1024, 0.00001, 1 << 53):
             with self.assertRaises(ValueError):
                 updated(config, {**form, "difficulty": n})

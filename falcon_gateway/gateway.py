@@ -5,6 +5,8 @@ import asyncio
 import ipaddress
 import json
 import logging
+import math
+from copy import copy
 import re
 import secrets
 import struct
@@ -17,6 +19,7 @@ from struct import pack
 import requests
 
 from . import __version__, merged
+from .difficulty import fixed_request, settings, threshold, MAXIMUM
 from .notifications import BlockFeed
 from .outbox import Outbox, drain
 from .ui import SURGE_PORTS, payout_endpoint, POOL_PRESETS, LEGACY_XBT_MERGED, dashboard, save
@@ -78,29 +81,49 @@ class Hashrate:
 class VarDiff:
     """One miner per controller. Target about one accepted share every 10 seconds."""
 
-    def __init__(self, floor):
-        self.exp = self.floor = floor
+    def __init__(self, floor, *, initial=None, minimum=None, fixed=None, coin="xbt"):
+        self.floor = floor  # upstream minimum exponent
+        self.minimum = (1 << floor) if minimum is None else minimum
+        self.value = fixed or initial or self.minimum
+        self.fixed = fixed
+        self.unit = share_unit(coin)
         self.start = time.monotonic()
         self.work = 0
         self.jobs = {}
+        self.seen = {}
+        self.local = {}
 
     def assign(self, job, active):
         now = time.monotonic()
         elapsed = now - self.start
-        if elapsed >= 90 or (elapsed >= 30 and self.work >= 12 << self.exp):
-            # Use assigned work so late submissions keep their original weight.
-            shares = self.work / (1 << self.exp)
+        if self.fixed is None and (elapsed >= 90 or (elapsed >= 30 and self.work >= 12 * self.value)):
+            shares = self.work / self.value
             if shares * 6 > elapsed:
-                network_exp = ((1 << 224) // (job.target + 1)).bit_length() - 1
-                self.exp = max(self.floor, min(self.exp + 1, 52, network_exp))
+                self.value = min(MAXIMUM, round(self.value * 2, 4))
             elif shares * 16 < elapsed:
-                self.exp = max(self.floor, self.exp - 1)
+                self.value = max(self.minimum, round(self.value / 2, 4))
             self.start, self.work = now, 0
-        self.jobs = {i: j for i, j in self.jobs.items() if i in active}
+        # Never filter out a network winner, including a merged child block.
+        hardest = max(job.target, job.aux.target if getattr(job, "aux", None) else 0)
+        ceiling = max(1, self.unit // (hardest + 1))
+        if self.fixed is None:
+            self.value = max(self.minimum, min(self.value, ceiling))
+        local = min(self.value, ceiling)
+        # Upstream pays only for the committed power of two. For fractional
+        # or intermediate targets, forward the subset meeting that harder target.
+        self.exp = max(self.floor, job.exp, (math.ceil(local) - 1).bit_length())
         if getattr(job, "aux", None):
-            ceiling = ((1 << 224) // (job.aux.target + 1)).bit_length() - 1
-            self.exp = min(self.exp, max(self.floor, ceiling))
+            max_exp = max(job.exp, ceiling.bit_length() - 1)
+            self.exp = min(self.exp, max_exp)
+            local = min(local, 1 << self.exp)
+        self.local = {i: v for i, v in self.local.items() if i in active}
+        self.seen = {i: v for i, v in self.seen.items() if i in active}
+        self.local[job.index] = local
+        self.jobs = {i: j for i, j in self.jobs.items() if i in active}
         variant = job.with_exponent(self.exp)
+        if local != 1 << self.exp:
+            variant = copy(variant)
+            variant.local_target = threshold(self.unit, local)
         self.jobs[job.index] = variant
         return variant
 
@@ -178,12 +201,7 @@ class Gateway:
         self.pool_config = None
         self.addresses = {}
         self.esf_addresses = {}
-        self.difficulty = config.get("stratum", {}).get("difficulty", 1 if self.coin == "fjar" else 2048)
-        check(
-            type(self.difficulty) is int
-            and 1 <= self.difficulty <= 2**52
-            and self.difficulty & (self.difficulty - 1) == 0
-        )
+        self.difficulty, self.minimum_difficulty = settings(self.coin, config.get("stratum", {}))
 
     async def resolve_addresses(self, job, *, auxiliary=False):
         cache = self.esf_addresses if auxiliary else self.addresses
@@ -340,18 +358,24 @@ class Gateway:
     def notify(self, writer, clean):
         if self.index in self.jobs:
             job = self.jobs[self.index]
-            if self.blake:
-                client = self.clients[writer]
-                sid = client["id"]
-                if sid not in self.vardiff:
-                    self.vardiff[sid] = VarDiff(job.exp)
-                job = self.vardiff[sid].assign(job, self.jobs)
-                client["difficulty"] = 1 << job.exp
+            client = self.clients[writer]
+            sid = client["id"]
+            fixed = client.get("fixed")
+            control = self.vardiff.get(sid)
+            if control is None or control.fixed != fixed or control.floor != job.exp:
+                control = self.vardiff[sid] = VarDiff(
+                    job.exp, initial=self.difficulty, minimum=self.minimum_difficulty,
+                    fixed=fixed, coin=self.coin,
+                )
+            job = control.assign(job, self.jobs)
+            client["difficulty"] = control.local[job.index]
+            client["pool_difficulty"] = 1 << job.exp
+            client["diff_mode"] = "FIXED" if fixed else "VAR"
             write(
                 writer,
                 id=None,
                 method="mining.set_difficulty",
-                params=[(1 << job.exp) * (65535 / 65536 if self.blake else 1)],
+                params=[client["difficulty"] * (65535 / 65536 if self.blake else 1)],
             )
             write(writer, id=None, method="mining.notify", params=job.notify(clean))
 
@@ -380,7 +404,8 @@ class Gateway:
                         "https://pool.codefalcon.dev/stats/?page=falcon-report",
                         json={
                             "coin": self.coin,
-                            "clients": clients[i : i + 32],
+                            "clients": [row[:6] for row in clients[i : i + 32]],
+                            "modes": {row[1]: row[6] for row in clients[i : i + 32]},
                             "miner_tag": self.miner_tag,
                         },
                         timeout=4,
@@ -411,7 +436,9 @@ class Gateway:
             logger.info(
                 "Local reject: %s", "invalid share" if job else "unknown or expired job"
             )
-            self.record("local_bad", 1 << job.exp if job else 0)
+            control = self.vardiff.get(sid.hex())
+            weight = control.local.get(job.index, 0) if control and job else (1 << job.exp if job else 0)
+            self.record("local_bad", weight)
             raise
 
     async def relay(self, sid, params, client):
@@ -426,10 +453,21 @@ class Gateway:
             clock, nonce = bytes.fromhex(clock)[::-1], bytes.fromhex(nonce)[::-1]
         proof, header = job.proof(extra, clock, nonce)
         block = proof <= job.target
-        check(block or proof < share_unit(self.coin) >> job.exp)
+        upstream = share_unit(self.coin) >> job.exp
+        control = self.vardiff.get(sid.hex())
+        weight = control.local[job.index] if control else 1 << job.exp
+        check(block or proof < getattr(job, "local_target", upstream))
         key = (job.index, nonce[:4])
         check(key not in self.pending)
-        self.record("local_ok", 1 << job.exp)
+        if not block and proof >= upstream:
+            # No pool receipt or payout credit for a local-only share.
+            check(control is not None)
+            seen = control.seen.setdefault(job.index, set())
+            check(proof not in seen and len(seen) < 8192)
+            seen.add(proof)
+            self.record("local_ok", weight)
+            return "local"
+        self.record("local_ok", weight)
         answer = self.pending[key] = asyncio.get_running_loop().create_future()
         try:
             packet = job.share(user, extra, clock, nonce, block)
@@ -470,6 +508,7 @@ class Gateway:
                     agent,
                     client["rejected"],
                     __version__,
+                    client.get("diff_mode", "VAR"),
                 )
             return accepted
         finally:
@@ -544,6 +583,17 @@ class Gateway:
                         )
                         await writer.drain()
                         continue
+                    try:
+                        fixed = fixed_request(params[1] if len(params) > 1 else "")
+                    except ValueError:
+                        self.workers.pop(writer, None)
+                        client["worker"] = ""
+                        write(writer, id=i, result=False, error=[24, "Invalid d= difficulty", None])
+                        await writer.drain()
+                        continue
+                    if client.get("fixed") != fixed:
+                        client["fixed"] = fixed
+                        first_subscription = True  # issue a clean replacement job immediately
                     self.miner_event("Authorized")
                     self.workers[writer] = name.partition(".")[2] or "worker"
                     client["worker"] = self.workers[writer]
@@ -557,14 +607,15 @@ class Gateway:
                     try:
                         # Keep the assigned target even if jobs rotate during the ACK.
                         job = self.assigned_job(sid, int(params[1]))
+                        control = self.vardiff[sid.hex()]
+                        weight = control.local.get(job.index) if job else None
                         result = await self.submit(sid, params, client)
                         if result:
-                            threshold = max(
-                                share_unit(self.coin) >> job.exp, job.target + 1
+                            target_span = max(
+                                threshold(share_unit(self.coin), weight), job.target + 1
                             )
-                            hashes = (1 << 256) // threshold
-                            if self.blake:
-                                self.vardiff[sid.hex()].work += 1 << job.exp
+                            hashes = (1 << 256) // target_span
+                            control.work += weight
                             rate.add(hashes)
                             self.hashrate.add(hashes)
                     except (
@@ -576,8 +627,12 @@ class Gateway:
                     ):
                         result = False
                     client["last"] = int(time.time())
-                    client["accepted" if result else "rejected"] += 1
-                    self.counters["accepted" if result else "rejected"] += 1
+                    if result == "local":
+                        client["local_only"] = client.get("local_only", 0) + 1
+                        result = True
+                    else:
+                        client["accepted" if result else "rejected"] += 1
+                        self.counters["accepted" if result else "rejected"] += 1
                     if not result:
                         error = [23, "Share not accepted", None]
                 elif method == "mining.configure":
@@ -642,9 +697,7 @@ class Gateway:
             self.settings = (
                 *config[:2],
                 label,
-                max(
-                    config[3], self.difficulty.bit_length() - 1, 11 if self.blake else 0
-                ),
+                max(config[3], 11 if self.blake else 0),
             )
             self.new_payouts = asyncio.Event()
             async with asyncio.TaskGroup() as tasks:
