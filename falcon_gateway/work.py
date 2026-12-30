@@ -333,6 +333,7 @@ def validation(data, jobs, key):
 
 # FalconLink extensions are negotiated by chain. They are not DATUM v1 for XBT.
 PROFILES = {
+    "bc3": "BC3Hash",
     "btc": "SHA-256d",
     "bch": "SHA-256d",
     "bch2": "SHA-256d",
@@ -355,6 +356,8 @@ CHECKPOINTS = {
 
 
 def validate_algorithm(coin, template):
+    if coin == "bc3":
+        check(template["version"] & 0x800)
     if coin == "dgb":
         check(
             template["pow_algo"] == "sha256d" and template["version"] & 0xF00 == 0x200
@@ -373,6 +376,15 @@ def rules(coin):
     return ["segwit", "blake2b"] if PROFILES[coin] == "BLAKE2b" else ["segwit"]
 
 
+def wire_scale(coin):
+    # BC3 uses integer ten-thousandths of a Stratum unit on the pool link.
+    return 10000 if coin == "bc3" else 1
+
+
+def wire_unit(coin):
+    return share_unit(coin) * wire_scale(coin)
+
+
 def share_unit(coin):
     # FJAR SV1 miners use 0x1d00ffff, not the old 0x1f0fffff pool override.
     return (1 << 224) if PROFILES[coin] == "BLAKE2b" else 0xFFFF << 208
@@ -382,7 +394,7 @@ class ClassicJob(Job):
     """Bitcoin-family SV1 notify, with a per-miner coinbase extranonce."""
 
     def __init__(self, t, cfg, allocation, index, coin, ticket=b""):
-        check(PROFILES[coin] in ("SHA-256d", "SHA3-256T"))
+        check(PROFILES[coin] in ("SHA-256d", "SHA3-256T", "BC3Hash"))
         super().__init__(t, cfg, allocation, index, ticket=ticket)
         self.coin = coin
         self.version = t["version"]
@@ -419,6 +431,9 @@ class ClassicJob(Job):
         header = u32(self.version) + self.prev + root + clock + u32(self.bits) + nonce
         if PROFILES[self.coin] == "SHA-256d":
             h = digest(header)
+        elif self.coin == "bc3":
+            from .bc3 import digest as bc3_digest
+            h = bc3_digest(header)
         else:
             h = header
             for _ in range(3):
@@ -450,6 +465,7 @@ class ClassicJob(Job):
 
 BITCOIN_GENESIS = "000000000019d6689c085ae165831e934ff763ae46a2a6c172b3f1b60a8ce26f"
 GENESIS = {
+    "bc3": "000000000c226a41e70717f6d4fbdcb6bfb4fdc40831ccc87fa9cfdd2c57bff6",
     "xbt": BITCOIN_GENESIS,
     "btc": BITCOIN_GENESIS,
     "bch": BITCOIN_GENESIS,

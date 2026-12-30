@@ -14,26 +14,27 @@
 
 </div>
 
-FalconLink-Gateway connects **BLAKE2b** miners on **XBT, XBTC and ESF** and **SHA3-256T** miners on **FJAR** to CodeFalcon Pool. Your node chooses transactions. FalconLink-Gateway adds the pool’s payout instructions, checks the candidate with your node and sends work to miners on your LAN. Your ASIC talks to the gateway, not to the public pool port.
+FalconLink-Gateway connects **BLAKE2b** miners on **XBT, XBTC and ESF**, **SHA3-256T** miners on **FJAR** and **BC3Hash** miners on **BC3** to CodeFalcon Pool. Your node chooses transactions. FalconLink-Gateway adds the pool’s payout instructions, checks the candidate with your node and sends work to miners on your LAN. Your ASIC talks to the gateway, not to the public pool port.
 
-![FalconLink-Gateway v0.15.0 showing FJAR VarDiff, fixed targets and block payouts](docs/dashboard-v0.15.0.png)
+![FalconLink-Gateway v0.16.0 showing BC3 VarDiff, fixed targets and block payouts](docs/dashboard-v0.16.0.png)
 
-*FalconLink-Gateway v0.15.0 · Per-client VarDiff and FixDiff, separate pool and local-only counts, and FJAR block payouts. Example session only, not a payment.*
-<details><summary>Settings · FalconLink Surge and automatic port selection</summary>
+*FalconLink-Gateway v0.16.0 · BC3Hash with VarDiff and FixDiff, separate local-only shares and BitcoinIII block payouts. Example session only, not a payment.*
+<details><summary>Settings · BitcoinIII and automatic port selection</summary>
 
-![FalconLink-Gateway v0.15.0 settings showing initial and minimum difficulty](docs/settings-v0.15.0.png)
+![FalconLink-Gateway v0.16.0 settings showing initial and minimum difficulty](docs/settings-v0.16.0.png)
 
-Select a coin and payout plan with the highlighted buttons. Pool connection settings stay visible alongside the optional node notification ports.
+FalconLink-Gateway v0.16.0 · BC3Hash with initial difficulty 0.0008 and minimum 0.0001. Example settings only.
 </details>
 
 
 ## Decentralized mining · Choose your payout
 
-Your node selects transactions. The gateway builds the block and the pool verifies work and calculates payouts. In **Settings → Primary payout**, choose **TIDES** (default, rolling 8 × difficulty) or **Surge** for XBT, XBTC, ESF or FJAR. The gateway selects the dedicated TCP port automatically and keeps the same public key.
+Your node selects transactions. The gateway builds the block and the pool verifies work and calculates payouts. In **Settings → Primary payout**, choose **TIDES** (default, rolling 8 × difficulty) or **Surge** for XBT, XBTC, ESF, FJAR or BC3. The gateway selects the dedicated TCP port automatically and keeps the same public key.
 
 | Primary | FalconLink TIDES | FalconLink Surge |
 | --- | ---: | ---: |
 | FJAR | 28916 | 28926 |
+| BC3 | 28919 | 28929 |
 | XBT | 28915 | 28925 |
 | XBTC | 28917 | 28927 |
 | ESF | 28918 | 28928 |
@@ -67,7 +68,7 @@ py -3 -m venv .venv
 </details>
 
 1. Open [**Settings**](http://127.0.0.1:7152/) in the top bar beside the connection status on the gateway computer. The browser opens automatically on first launch unless you pass `--no-browser`.
-2. Select **XBT, XBTC, ESF or FJAR**. Enter a public payout address for that chain and your node’s RPC URL, username and password. Never enter a wallet seed or private key.
+2. Select **XBT, XBTC, ESF, FJAR or BC3**. Enter a public payout address for that chain and your node’s RPC URL, username and password. Never enter a wallet seed or private key.
 3. For a separate ASIC, set **Gateway LAN IP** to the gateway computer’s private IPv4 address. Select **Save & connect**. Wait for **Online** and a block height.
 4. Configure the miner using the example below. Replace the IP and wallet; use a different worker name on each device.
 
@@ -82,6 +83,29 @@ py -3 -m venv .venv
 Under **Settings**, enter the node’s **ZMQ hashblock port**. The gateway uses the host from that node’s RPC URL. Merged ESF has its own optional port on the ESF RPC host. Use a private interface and the node’s `zmqpubhashblock` publisher, not a transaction or raw block stream. Leave the field blank for RPC only.
 
 **Connected** confirms the ZMQ handshake. **Last signal** appears after the first hashblock message. A notification triggers an earlier RPC check; it never supplies trusted block data. RPC polling continues even when ZMQ is connected, and the gateway reconnects automatically if the feed drops.
+
+## GPU miner integration · BitcoinIII and FJARCODE
+
+Choose **BC3** or **FJAR** in Settings. Use a synced mainnet node for that coin, your own receive address and **TIDES** or **Surge**. Connect an SV1 miner to **your gateway** at `stratum+tcp://GATEWAY_LAN_IP:3333`, not the encrypted pool port. Use the configured payout address followed by `.worker01` and password `x`. Neither coin supports ESF merged mining or legacy DATUM here.
+
+| Coin | Miner algorithm | Local initial / min | Gateway → TIDES / Surge |
+| --- | --- | --- | --- |
+| BitcoinIII (BC3) | `bc3hash` | 0.0008 / 0.0001 | 28919 / 28929 |
+| FJARCODE (FJAR) | `sha3-256t` | 1 / 0.0001 | 28916 / 28926 |
+
+**Read-only discovery:** [miner-profiles.json](docs/miner-profiles.json) describes both profiles. A running gateway exposes the same schema plus `active` at `GET http://127.0.0.1:7152/miner.json` (use your dashboard port), also under `miner_info` in /stats.json. Use the active miner port and verify the ticker, algorithm and readiness before connecting. Miner discovery omits wallet and RPC credentials. Keep the dashboard private. This is an integration interface, not automatic configuration of any miner.
+
+### BC3Hash library · Linux x86-64
+
+BC3 additionally needs the upstream BitcoinIII library. Activate your FalconLink virtual environment and install BitcoinIII Core build prerequisites including CMake and a C++20 compiler. From the gateway source checkout:
+
+```sh
+git clone https://gitlab.com/bitcoiniii/bitcoiniii-core.git ../bitcoinIII-core
+git -C ../bitcoinIII-core checkout --detach 9fe5664d28f37bcd37cc20883f78e85b0255269e
+native/build-bc3.sh ../bitcoinIII-core
+```
+
+The script builds the pinned upstream sources with the [C ABI wrapper](native/bridge.cpp) and verifies a known mainnet-compatible vector before installing into the virtual environment. See [BitcoinIII license](native/COPYING) and [secp256k1 license](native/COPYING.secp256k1). For a custom installation set `FALCONLINK_BC3_LIBRARY` to an absolute path. BC3 refuses to run without a matching library. BC3 pool-link work is counted in 0.0001 units, independent of the public Stratum display scale.
 
 ## FJAR · SHA3-256T
 
@@ -165,6 +189,7 @@ There is no password by default. Set one under **Settings → Settings access** 
 | Browser → gateway | 7152 | Loopback only |
 | ASIC → gateway | 3333 | Trusted LAN only |
 | Gateway → node | Your RPC port | Private network only |
+| Gateway → BC3 · TIDES / Surge | 28919 / 28929 | Outbound, encrypted |
 | Gateway → FJAR · TIDES / Surge | 28916 / 28926 | Outbound, encrypted |
 | Gateway → XBT / XBTC / ESF · TIDES | 28915 / 28917 / 28918 | Outbound, encrypted |
 | Gateway → XBT / XBTC / ESF · Surge | 28925 / 28927 / 28928 | Outbound, encrypted |
@@ -179,7 +204,7 @@ writable and persistent. The outbox contains block and worker data, not RPC
 credentials. Restarting with the same coin, wallet and pool key resumes retries.
 Failures back off up to five minutes. Do not delete the database during upgrades.
 
-When both ends negotiate `replay1`, FJAR, primary XBT merged, XBTC and standalone ESF can recover a winning submission
+When both ends negotiate `replay1`, BC3, FJAR, primary XBT merged, XBTC and standalone ESF can recover a winning submission
 after reconnecting. The pool checks the original signed allocation and canonical
 block header before acknowledging the exact proof. Duplicate delivery does not
 earn duplicate credit. Standard DATUM sessions use no new messages.

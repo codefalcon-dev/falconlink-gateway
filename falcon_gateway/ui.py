@@ -17,9 +17,10 @@ from urllib.parse import urlsplit
 from aiohttp import web
 
 from . import __version__
+from .miner_info import discovery
 from .wire import check
 from .difficulty import settings as difficulty_settings
-from .work import PROFILES, share_unit
+from .work import PROFILES, share_unit, wire_scale
 
 ROOT = Path(__file__).with_name("static")
 ASSETS = {
@@ -28,6 +29,7 @@ ASSETS = {
     "xbt.png",
     "xbtc.png",
     "fjar.png",
+    "bc3.png",
     "esf.png",
     "falcon-night.webp",
     "chakra-bold.ttf",
@@ -56,6 +58,11 @@ def authorized(cfg, encoded):
 
 
 POOL_PRESETS = {
+    "bc3": {
+        "pool_host": "falconlink.codefalcon.dev",
+        "pool_port": 28919,
+        "pool_pubkey": "1af7aad88d52c89c8b7d3d7ea89cca3be05cf43beec9a7697b711d13b078b635f7f3131a3f4fe35d19849c959a7e646d12ff6f5d186410d3f3790bdadaab8c17",
+    },
     "fjar": {
         "pool_host": "falconlink.codefalcon.dev",
         "pool_port": 28916,
@@ -79,7 +86,7 @@ POOL_PRESETS = {
 }
 
 
-SURGE_PORTS = {"xbt": 28925, "fjar": 28926, "xbtc": 28927, "esf": 28928}
+SURGE_PORTS = {"xbt": 28925, "fjar": 28926, "xbtc": 28927, "esf": 28928, "bc3": 28929}
 
 
 def payout_endpoint(coin, mode, link):
@@ -302,6 +309,7 @@ async def dashboard(controller, port):
         return web.json_response(
             dict(
                 version=__version__,
+                miner_info=discovery(g),
                 merged=bool(g.aux_wallet),
                 zmq=g.feed.stats(),
                 esf_zmq=g.esf_feed.stats(),
@@ -313,7 +321,7 @@ async def dashboard(controller, port):
                 aux_accepted=g.aux_link.accepted if g.aux_link else 0,
                 aux_rejected=g.aux_link.rejected if g.aux_link else 0,
                 locked=bool(g.cfg.get("settings_lock")),
-                miner_tag=g.miner_tag if j and (g.blake or g.coin == "fjar") else None,
+                miner_tag=g.miner_tag if j and (g.blake or g.coin in ("fjar","bc3")) else None,
                 uptime=int(time.monotonic() - STARTED),
                 share_stats=g.share_stats,
                 public_key=g.cfg["falconlink"]["pool_pubkey"],
@@ -322,7 +330,7 @@ async def dashboard(controller, port):
                 tag=g.pool_config[2].decode("utf-8", "replace").strip("\0")
                 if g.pool_config
                 else None,
-                minimum=(1 << g.pool_config[3]) if g.pool_config else None,
+                minimum=(1 << g.pool_config[3]) / wire_scale(g.coin) if g.pool_config else None,
                 requested=g.difficulty,
                 minimum_difficulty=g.minimum_difficulty,
                 payout_mode=g.payout_mode,
@@ -347,7 +355,7 @@ async def dashboard(controller, port):
                     dict(client, hashrate=g.client_rates[writer].rate())
                     for writer, client in g.clients.items()
                 ],
-                difficulty=(1 << j.exp) if j else None,
+                difficulty=(1 << j.exp) / wire_scale(g.coin) if j else None,
                 payouts=[
                     dict(p, address=g.addresses.get(p["script"])) for p in j.payouts
                 ]
@@ -394,6 +402,10 @@ async def dashboard(controller, port):
             raise web.HTTPNotFound()
         return web.FileResponse(ROOT / name)
 
+    async def miner_info(request):
+        return web.json_response(discovery(controller.gateway))
+
+    app.router.add_get("/miner.json", miner_info)
     app.router.add_get("/stats.json", stats)
     app.router.add_get("/settings", settings, allow_head=False)
     app.router.add_post("/settings", settings)

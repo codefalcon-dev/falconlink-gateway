@@ -3,6 +3,7 @@ __pycache__/
 *.egg-info/
 *.pyc
 *.json
+!docs/miner-profiles.json
 *.key
 *.log
 *.db*

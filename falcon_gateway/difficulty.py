@@ -21,8 +21,8 @@ def parse(value):
 
 
 def settings(coin, config):
-    initial = parse(config.get('difficulty', 1 if coin == 'fjar' else 2048))
-    floor = parse(config.get('minimum_difficulty', 0.0001 if coin == 'fjar' else min(initial, 2048)))
+    initial = parse(config.get('difficulty', 0.0008 if coin == 'bc3' else 1 if coin == 'fjar' else 2048))
+    floor = parse(config.get('minimum_difficulty', 0.0001 if coin in ('fjar', 'bc3') else min(initial, 2048)))
     if floor > initial:
         raise ValueError("Minimum difficulty exceeds initial difficulty")
     return initial, floor

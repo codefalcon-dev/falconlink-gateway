@@ -1,0 +1,48 @@
+{
+  "schema": 1,
+  "gateway_version": "0.16.0",
+  "profiles": {
+    "fjar": {
+      "name": "FJARCODE",
+      "ticker": "FJAR",
+      "algorithm": "SHA3-256T",
+      "miner_algorithm": "sha3-256t",
+      "merged_mining": false,
+      "initial_difficulty": 1,
+      "minimum_difficulty": 0.0001,
+      "pool_difficulty_unit": 1.0,
+      "pool_host": "falconlink.codefalcon.dev",
+      "gateway_outbound_tcp": {
+        "tides": 28916,
+        "surge": 28926
+      },
+      "node": "FJARCODE Core",
+      "requires_native_bc3hash": false
+    },
+    "bc3": {
+      "name": "BitcoinIII",
+      "ticker": "BC3",
+      "algorithm": "BC3Hash",
+      "miner_algorithm": "bc3hash",
+      "merged_mining": false,
+      "initial_difficulty": 0.0008,
+      "minimum_difficulty": 0.0001,
+      "pool_difficulty_unit": 0.0001,
+      "pool_host": "falconlink.codefalcon.dev",
+      "gateway_outbound_tcp": {
+        "tides": 28919,
+        "surge": 28929
+      },
+      "node": "BitcoinIII Core",
+      "requires_native_bc3hash": true
+    }
+  },
+  "miner": {
+    "protocol": "SV1",
+    "scheme": "stratum+tcp",
+    "default_port": 3333,
+    "username": "PAYOUT_ADDRESS.worker01",
+    "vardiff": "x",
+    "fixed": "d=<difficulty>"
+  }
+}

@@ -85,6 +85,9 @@ async function refresh(){
   el('auxFeed').hidden=!d.merged;
   el('restartLock').hidden=!d.locked;
   el('restartKey').required=!!d.locked;
+  const profile=d.miner_info?.profiles[d.coin.toLowerCase()];
+  el('profileNote').hidden=!profile;
+  if(profile)el('profileNote').textContent=profile.name+' · '+profile.algorithm+' · SV1. Use the local miner port, not the upstream pool port. TIDES and Surge are selected in Settings.';
   const local=d.miner_host.startsWith('127.');
   el('scope').textContent=!d.listening?'Not listening':local?'Listening · Local only':'● Listening · LAN';
   el('scope').className=d.listening&&!local?'up':'';
@@ -157,7 +160,7 @@ el('unlock-form').onsubmit=async e=>{
  access=btoa(Array.from(new TextEncoder().encode(el('key').value),n=>String.fromCharCode(n)).join(''));
  await settings();
 };
-const names={fjar:'FJARCODE',xbt:'Bitcoin Knots',xbtc:'Bitcoin Knots Cash',esf:'ElevenSeventyFive'};
+const names={bc3:'BitcoinIII',fjar:'FJARCODE',xbt:'Bitcoin Knots',xbtc:'Bitcoin Knots Cash',esf:'ElevenSeventyFive'};
 function showAux(){
  const enabled=['xbt','xbtc'].includes(fields.coin.value)&&el('auxEnabled').checked;
  el('auxOption').hidden=!['xbt','xbtc'].includes(fields.coin.value);
@@ -190,10 +193,10 @@ function selectCoin(){
  form.dataset.coin=fields.coin.value.toUpperCase();
  el('primaryNode').textContent=form.dataset.coin;
  const same=fields.coin.value===original.coin;
- const fjar=fields.coin.value==='fjar',minimum=fjar?1:2048;
+ const fjar=fields.coin.value==='fjar',bc3=fields.coin.value==='bc3',minimum=bc3?0.0008:fjar?1:2048;
  el('algorithm').textContent=original.profiles[fields.coin.value];
  fields.difficulty.value=same?original.difficulty:minimum;
- fields.minimum_difficulty.value=same?original.minimum_difficulty:(fjar?0.0001:2048);
+ fields.minimum_difficulty.value=same?original.minimum_difficulty:(fjar||bc3?0.0001:2048);
  el('diffLabel').textContent=fjar?'Initial difficulty · FJAR units':'Initial difficulty';
  fields.minimum_difficulty.max=fields.difficulty.value;
  fields.difficulty.oninput=()=>{
@@ -212,7 +215,7 @@ function selectCoin(){
  selectPayout();
  fields.zmq_port.value=same?original.zmq_port||'':'';
  el('primaryNode').title=names[fields.coin.value];
- el('hint').textContent=preset?'Use a synced '+fields.coin.value.toUpperCase()+' node. For a separate miner, enter the private LAN IP of this computer.':'Experimental profile. Requires a matching FalconLink server, key and port. Do not use a BLAKE2b endpoint.';
+ el('hint').textContent=bc3?'Use a synced BitcoinIII node and the BC3Hash library. Connect a BC3Hash miner to the local Stratum port.':preset?'Use a synced '+fields.coin.value.toUpperCase()+' node. For a separate miner, enter the private LAN IP of this computer.':'Experimental profile. Requires a matching FalconLink server, key and port. Do not use a BLAKE2b endpoint.';
 }
 async function settings(){
  const response=await fetch('/settings',{headers:{'X-Settings-Key':access}});

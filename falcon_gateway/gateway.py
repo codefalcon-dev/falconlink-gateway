@@ -32,7 +32,7 @@ from .work import (
     Job,
     parse_config,
     rules,
-    share_unit,
+    share_unit, wire_scale, wire_unit,
     split,
     validate_algorithm,
     validation,
@@ -87,6 +87,7 @@ class VarDiff:
         self.value = fixed or initial or self.minimum
         self.fixed = fixed
         self.unit = share_unit(coin)
+        self.scale = wire_scale(coin)
         self.start = time.monotonic()
         self.work = 0
         self.jobs = {}
@@ -111,7 +112,7 @@ class VarDiff:
         local = min(self.value, ceiling)
         # Upstream pays only for the committed power of two. For fractional
         # or intermediate targets, forward the subset meeting that harder target.
-        self.exp = max(self.floor, job.exp, (math.ceil(local) - 1).bit_length())
+        self.exp = max(self.floor, job.exp, (math.ceil(round(local * self.scale, 6)) - 1).bit_length())
         if getattr(job, "aux", None):
             max_exp = max(job.exp, ceiling.bit_length() - 1)
             self.exp = min(self.exp, max_exp)
@@ -121,7 +122,7 @@ class VarDiff:
         self.local[job.index] = local
         self.jobs = {i: j for i, j in self.jobs.items() if i in active}
         variant = job.with_exponent(self.exp)
-        if local != 1 << self.exp:
+        if local != (1 << self.exp) / self.scale:
             variant = copy(variant)
             variant.local_target = threshold(self.unit, local)
         self.jobs[job.index] = variant
@@ -369,7 +370,7 @@ class Gateway:
                 )
             job = control.assign(job, self.jobs)
             client["difficulty"] = control.local[job.index]
-            client["pool_difficulty"] = 1 << job.exp
+            client["pool_difficulty"] = (1 << job.exp) / wire_scale(self.coin)
             client["diff_mode"] = "FIXED" if fixed else "VAR"
             write(
                 writer,
@@ -453,7 +454,7 @@ class Gateway:
             clock, nonce = bytes.fromhex(clock)[::-1], bytes.fromhex(nonce)[::-1]
         proof, header = job.proof(extra, clock, nonce)
         block = proof <= job.target
-        upstream = share_unit(self.coin) >> job.exp
+        upstream = wire_unit(self.coin) >> job.exp
         control = self.vardiff.get(sid.hex())
         weight = control.local[job.index] if control else 1 << job.exp
         check(block or proof < getattr(job, "local_target", upstream))
@@ -486,15 +487,15 @@ class Gateway:
             try:
                 accepted = await asyncio.wait_for(answer, 15)
             except (TimeoutError, ConnectionError):
-                self.record("unconfirmed", 1 << job.exp)
+                self.record("unconfirmed", (1 << job.exp) / wire_scale(self.coin))
                 raise
-            self.record("pool_ok" if accepted else "pool_bad", 1 << job.exp)
+            self.record("pool_ok" if accepted else "pool_bad", (1 << job.exp) / wire_scale(self.coin))
             # An ordinary share ACK is not confirmation of chain inclusion.
             # Keep the durable row until a proof-specific receipt arrives.
             if (
                 accepted
                 and client is not None
-                and (self.blake or self.coin == "fjar")
+                and (self.blake or self.coin in ("fjar", "bc3"))
                 and len(self.reports) < 2048
             ):
                 from hashlib import sha256
@@ -691,7 +692,7 @@ class Gateway:
             self.reports.clear()
             self.pool_config = config
             label = config[2]
-            if (self.blake or self.coin == "fjar") and self.miner_tag:
+            if (self.blake or self.coin in ("fjar", "bc3")) and self.miner_tag:
                 label += b"\x0f" + self.miner_tag.encode("ascii")
                 check(len(label) + 1 <= 75)
             self.settings = (
@@ -724,6 +725,13 @@ class Gateway:
 
     async def run(self):
         check(re.fullmatch("[a-zA-Z0-9:]{25,100}", self.wallet))
+        if self.coin == "bc3":
+            from .bc3 import load
+            try:
+                await asyncio.to_thread(load)
+            except ValueError:
+                self.listener_error = "BC3Hash unavailable. Run native/build-bc3.sh and restart FalconLink."
+                raise
         check(await self.call("getblockhash", 0) == GENESIS[self.coin])
         if self.coin in CHECKPOINTS:
             check(await self.call("getblockhash", 800000) == CHECKPOINTS[self.coin])
@@ -773,7 +781,7 @@ class Controller:
         if not self.gateway.wallet:
             self.status = "Open settings"
             return
-        if self.path and (self.gateway.blake or self.gateway.coin == "fjar"):
+        if self.path and (self.gateway.blake or self.gateway.coin in ("fjar", "bc3")):
             self.gateway.outbox = Outbox(self.path.with_suffix(".winners.sqlite3"),
                                          self.gateway.coin, self.gateway.cfg["falconlink"]["pool_pubkey"],
                                          self.gateway.wallet)
