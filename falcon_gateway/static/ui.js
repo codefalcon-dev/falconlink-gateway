@@ -1,14 +1,20 @@
 const el=id=>document.getElementById(id);
 const form=el('config'), dialog=el('dialog'), fields=form.elements;
 const amount=(n,coin)=>(n/1e8).toLocaleString('en-US',{maximumFractionDigits:8})+' '+coin;
-function renderPayouts(outputs,split,payouts,reward,coin){
+function renderPayouts(outputs,split,payouts,reward,coin,wallet){
   outputs.replaceChildren();split.replaceChildren();
   for(const p of payouts){
    const part=document.createElement('span');part.style.flex=p.sats+' 1 0';split.append(part);
    const row=document.createElement('div');row.className='out';
    const script=item('button',p.address||p.script);script.className='copy';script.title=p.address?'Copy address':'Address unavailable · Copy output script';
 
-   row.append(item('b',p.role),script,item('span',(100*p.sats/reward).toFixed(2)+'%'),item('strong',amount(p.sats,coin)));
+   const label=item('b',p.role);
+   if(p.role==='Wallet'&&p.address&&(p.mine||p.address===wallet)){
+    const badge=item('span','You');
+    badge.className='own-wallet';
+    label.append(badge);
+   }
+   row.append(label,script,item('span',(100*p.sats/reward).toFixed(2)+'%'),item('strong',amount(p.sats,coin)));
    outputs.append(row);
   }
 }
@@ -26,10 +32,41 @@ function duration(since){
  return [Math.floor(s/3600),Math.floor(s/60)%60,s%60].map(n=>String(n).padStart(2,'0')).join(':');
 }
 
+// LAN dashboards on plain HTTP do not have the secure Clipboard API.
+async function copyText(text){
+ if(navigator.clipboard?.writeText){
+  try{await navigator.clipboard.writeText(text);return true}catch{}
+ }
+ const field=document.createElement('textarea');
+ field.readOnly=true;
+ field.value=text;
+ field.className='clipboard-source';
+ const focus=document.activeElement;
+ document.body.append(field);
+ try{
+  field.focus({preventScroll:true});
+  field.select();
+  field.setSelectionRange(0,text.length);
+  return document.execCommand('copy');
+ }catch{return false}
+ finally{
+  field.remove();
+  focus?.focus({preventScroll:true});
+ }
+}
+let copyTimer;
 document.addEventListener('click', async event=>{
  const button=event.target.closest('button.copy');if(!button)return;
- try{await navigator.clipboard.writeText(button.textContent);button.classList.add('copied');setTimeout(()=>button.classList.remove('copied'),1400)}
- catch{getSelection().selectAllChildren(button)}
+ const text=button.textContent;
+ if(!text)return;
+ const copied=await copyText(text);
+ clearTimeout(copyTimer);
+ document.querySelectorAll('.copy.copied').forEach(b=>b.classList.remove('copied'));
+ if(copied)button.classList.add('copied');
+ else window.prompt('Select and copy this value:',text);
+ const status=el('copyStatus');
+ status.textContent=copied?'Copied to clipboard':'Automatic copy unavailable';
+ copyTimer=setTimeout(()=>{button.classList.remove('copied');status.textContent=''},2000);
 });
  const n=v=>v==null?'—':v.toLocaleString('en-US',{maximumFractionDigits:4});
 function diagnostics(d){
@@ -87,13 +124,13 @@ async function refresh(){
   el('restartKey').required=!!d.locked;
   const profile=d.miner_info?.profiles[d.coin.toLowerCase()];
   el('profileNote').hidden=!profile;
-  if(profile)el('profileNote').textContent=profile.name+' · '+profile.algorithm+' · SV1. Use the local miner port, not the upstream pool port. TIDES and Surge are selected in Settings.';
+  if(profile)el('profileNote').textContent=profile.name+' · '+profile.algorithm+' · SV1. Choose TIDES or Surge in Settings.';
   const local=d.miner_host.startsWith('127.');
   el('scope').textContent=!d.listening?'Not listening':local?'Listening · Local only':'● Listening · LAN';
   el('scope').className=d.listening&&!local?'up':'';
   el('endpoint').textContent='stratum+tcp://'+d.miner_host+':'+d.miner_port;
   el('username').textContent=(d.wallet||'YOUR_'+d.coin+'_ADDRESS')+'.worker01';
-  el('lan').textContent=!d.listening?(d.listener_error||'Waiting for node and settings.'):local?'Only this computer can connect. Set Gateway LAN IP in Settings for other miners.':'Use this address on your LAN. Remote miners need a route to this TCP port.';
+  el('lan').textContent=!d.listening?(d.listener_error||'Waiting for node and settings.'):local?'Only this computer can connect. Set Gateway LAN IP in Settings for other miners.':`Remote miners: open TCP port ${d.miner_port} on your router and forward it to ${d.miner_host}:${d.miner_port}. Connect using your public IP and this port. Allow only trusted miners.`;
   el('attempt').textContent=d.miner_time?new Date(d.miner_time*1000).toLocaleTimeString()+' · '+d.miner_event:'No miner connections this session.';
   el('linkstate').textContent=d.connected?'● Connected':'Not connected';
   el('linkstate').className=d.connected?'up':'';
@@ -133,7 +170,7 @@ async function refresh(){
   el('auxRejected').textContent=n(d.aux_rejected);
   el('version').textContent='v'+d.version;
   el('reward').textContent=d.reward?'Job #'+d.job_id+' · '+amount(d.reward,d.coin):'';
-  renderPayouts(el('outputs'),el('split'),d.payouts,d.reward,d.coin);
+  renderPayouts(el('outputs'),el('split'),d.payouts,d.reward,d.coin,d.wallet);
   el('auxPayouts').hidden=!d.merged;
   el('auxWait').hidden=!!d.aux_reward;
   el('auxReward').textContent=d.aux_reward?'#'+n(d.aux_height)+' · '+el('payoutMode').textContent+' · '+amount(d.aux_reward,'ESF'):'';
