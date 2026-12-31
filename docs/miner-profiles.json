@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "gateway_version": "0.16.2",
+  "gateway_version": "0.16.3",
   "profiles": {
     "fjar": {
       "name": "FJARCODE",

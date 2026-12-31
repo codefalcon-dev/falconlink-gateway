@@ -1,3 +1,3 @@
 # Copyright (c) 2026 CodeFalcon
 # SPDX-License-Identifier: MIT
-__version__ = "0.16.2"
+__version__ = "0.16.3"

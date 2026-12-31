@@ -17,14 +17,14 @@
 
 FalconLink-Gateway connects **BLAKE2b** miners on **XBT, XBTC and ESF**, **SHA3-256T** miners on **FJAR** and **BC3Hash** miners on **BC3** to CodeFalcon Pool. Your node chooses transactions. FalconLink-Gateway adds the pool’s payout instructions, checks the candidate with your node and sends work to miners on your LAN. Your ASIC talks to the gateway, not to the public pool port.
 
-![FalconLink-Gateway v0.16.2 showing BC3 VarDiff, fixed targets and block payouts](docs/dashboard-v0.16.2.png)
+![FalconLink-Gateway v0.16.3 showing the Miners table, BC3 difficulty and block payouts](docs/dashboard-v0.16.3.png)
 
-*FalconLink-Gateway v0.16.2 · The You badge identifies your payout. Miner setup shows the local Stratum URL and TCP port to forward for remote miners. Example session only, not a payment.*
+*FalconLink-Gateway v0.16.3 · The Miners table shows each worker’s hashrate, difficulty and share counts. The You badge identifies your payout. Example session only, not a payment.*
 <details><summary>Settings · BitcoinIII and automatic port selection</summary>
 
-![FalconLink-Gateway v0.16.2 settings showing initial and minimum difficulty](docs/settings-v0.16.2.png)
+![FalconLink-Gateway v0.16.3 settings showing initial and minimum difficulty](docs/settings-v0.16.3.png)
 
-FalconLink-Gateway v0.16.2 · BC3Hash with initial difficulty 0.0008 and minimum 0.0001. Example settings only.
+FalconLink-Gateway v0.16.3 · BC3Hash with initial difficulty 0.0008 and minimum 0.0001. Example settings only.
 </details>
 
 
@@ -154,8 +154,8 @@ primary job; check the ESF FalconLink pool view for ESF payouts.
 |:--|:--|
 | **Miner setup** | Copy the Stratum URL and worker login into your miner. A loopback address only works on the gateway computer. |
 | **Pool link** | Authenticated connection status, upstream host, received coinbase tag and difficulty. BLAKE2b initial and minimum difficulty default to 2,048. Initial and minimum are separate settings. The pool minimum governs upstream credit, not the local start value. |
-| **Hashrate** | Estimated from accepted work over the last 10 minutes, or since startup for a new session. Each client uses its own connection time. Recent work from disconnected clients still counts toward the gateway total until it expires. |
-| **Clients** | One row per TCP client, including those waiting for authorization. Check worker, current difficulty, agent, local IP, uptime, accepted and rejected shares, and last submission. |
+| **Hashrate** | Estimated from accepted work over the last 10 minutes, or since startup for a new session. Each miner uses its own connection time. Recent work from disconnected clients still counts toward the gateway total until it expires. |
+| **Miners** | One row per miner connection, including those waiting for authorization. Check worker, current difficulty, agent, local IP, uptime, accepted and rejected shares, and last submission. |
 | **Block payouts** | The active job’s copyable payout addresses, amounts and percentages. If the node cannot resolve a unique address, the raw output script is shown. The 1% fee is labeled **Pool fee**. Other amounts are labeled **Pool output** because they may include more than the fee. |
 | **Settings** | Node, payout address, miner listener and pool key. Saving reconnects local miners. An unchanged RPC login can keep its stored password. |
 
@@ -222,8 +222,8 @@ will win a chain race.
 ## Troubleshooting
 
 - **Waiting for work:** verify node sync, the selected chain, pool address and key. XBT must advertise the BLAKE2b rule.
-- **No clients:** use the gateway computer’s IP instead of localhost on external ASICs. Check the LAN firewall.
-- **Client disconnects:** use the configured wallet followed by a dot and a simple worker name. Check that the miner supports Siacoin Stratum with v2 headers.
+- **No miners:** use the gateway computer’s IP instead of localhost on external ASICs. Check the LAN firewall.
+- **Miner disconnects:** use the configured wallet followed by a dot and a simple worker name. Check that the miner supports Siacoin Stratum with v2 headers.
 - **No shares yet:** connecting and receiving work do not count as an accepted share. Check job difficulty and the worker row.
 
 ## Development

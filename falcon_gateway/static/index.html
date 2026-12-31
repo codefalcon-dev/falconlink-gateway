@@ -19,7 +19,7 @@
 <article>
 <div title="Estimated from accepted work over the last 10 minutes or since startup"><small>Hashrate · 10m</small><strong id=rate>—</strong></div>
 <div><small>Block height</small><strong id=height>—</strong></div>
-<div><small>Clients</small><strong id=count>—</strong></div>
+<div><small>Miners</small><strong id=count>—</strong></div>
 <div><small>Accepted</small><strong id=accepted>—</strong></div>
 <div><small>Rejected</small><strong id=rejected>—</strong></div>
 </article>
@@ -39,9 +39,9 @@
 <dl id=mergeStats hidden><dt>Local height</dt><dd id=auxHeight></dd><dt>Accepted</dt><dd id=auxAccepted></dd><dt>Rejected</dt><dd id=auxRejected></dd></dl>
 </aside>
 </div>
-<aside><div class=bar><h2><b>//</b> Clients</h2><small id=diff></small></div>
-<div class=scroll><table><thead><tr><th>Worker</th><th>Hashrate · 10m</th><th>Difficulty</th><th>Agent</th><th>Client IP</th><th>Connected</th><th>Pool accepted</th><th>Local only</th><th>Rejected</th><th>Last share</th></tr></thead><tbody id=clients></tbody></table></div>
-<p id=empty>No clients connected. Point your miner at this gateway’s LAN address.</p></aside>
+<aside><div class=bar><h2><b>//</b> Miners</h2><small id=diff></small></div>
+<div class=scroll><table><thead><tr><th>Worker</th><th>Hashrate · 10m</th><th>Difficulty</th><th>Agent</th><th>Miner IP</th><th>Connected</th><th>Pool accepted</th><th>Local only</th><th>Rejected</th><th>Last share</th></tr></thead><tbody id=clients></tbody></table></div>
+<p id=empty>No miners connected. Point your miner at this gateway’s LAN address.</p></aside>
 <aside class=payouts><div><div class=bar><h2><span id=primarySymbol class=token></span> · Block payouts</h2><small id=reward></small></div>
 <div class=split id=split></div><div class=outputs id=outputs></div>
 </div><div hidden id=auxPayouts><div class=bar><h2><span class=token>ESF</span> · Block payouts</h2><small id=auxReward></small></div>
@@ -49,7 +49,7 @@
 <p id=auxWait>Waiting for a verified ESF job.</p></div>
 <p id=explain>Waiting for a verified job. Outputs appear here before mining starts.</p></aside>
 <div class="links diagnostics">
-<aside><div class=bar><h2><b>//</b> Client stats</h2><small id=ready></small></div>
+<aside><div class=bar><h2><b>//</b> Miner stats</h2><small id=ready></small></div>
 <dl id=clientStats></dl><p>Counts and assigned difficulty since connection setup. Unconfirmed shares have no pool reply.</p></aside>
 <aside><div class=bar><h2><b>//</b> Current job</h2><small id=jobNumber></small></div>
 <dl id=jobStats></dl>
