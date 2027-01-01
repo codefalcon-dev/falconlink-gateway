@@ -140,12 +140,14 @@ async function refresh(){
   el('payoutMode').textContent=d.payout_mode==='surge'?'Surge':'TIDES';
   el('tag').textContent=d.tag||'—';
   const active=d.merged && d.connected && d.online && d.aux_height;
+  const refreshing=d.merged && d.connected && d.online && d.aux_state==='refreshing';
   el('mergePanel').hidden=!['XBT','XBTC'].includes(d.coin);
-  el('mergeStatus').textContent=!d.merged?'Off':active?'● Active':'● Waiting';
-  el('mergeStatus').className=!d.merged?'off':active?'up':'';
+  el('mergeStatus').textContent=!d.merged?'Off':active?'● Active':refreshing?'● Refreshing':'● Waiting';
+  el('mergeStatus').className=!d.merged?'off':active||refreshing?'up':'';
   el('auxState').textContent=!d.merged?'Enable ESF in Settings':active
    ?d.coin+' + ESF · '+el('payoutMode').textContent
-   :!d.aux_local?'Set ESF node in Settings':d.online?(d.aux_status||'Waiting for ESF work')+' · '+d.coin+' only':'Waiting for a pool job';
+   :refreshing?'Refreshing job · '+d.coin+' + ESF'
+   :!d.aux_local?'Set ESF node in Settings':d.connected&&d.online?(d.aux_status||'Waiting for ESF work')+(d.aux_state==='primary'?' · '+d.coin+' only':''):'Waiting for a pool job';
   el('secondary').textContent=d.miner_tag||'—';
   el('effective').textContent=n(d.requested)+' / '+n(d.minimum_difficulty);
   el('floor').textContent='Pool minimum: '+n(d.minimum)+' · Local-only shares do not earn pool credit.';
@@ -166,14 +168,15 @@ async function refresh(){
   el('chain').textContent=d.chain;
   el('primarySymbol').textContent=d.coin;
   el('plan').textContent=el('payoutMode').textContent;
-  el('mergeStats').hidden=!active;
-  el('auxHeight').textContent='#'+n(d.aux_height);
+  el('mergeStats').hidden=!(active||refreshing);
+  el('auxHeight').textContent=refreshing?'Refreshing…':'#'+n(d.aux_height);
   el('auxAccepted').textContent=n(d.aux_accepted);
   el('auxRejected').textContent=n(d.aux_rejected);
   el('version').textContent='v'+d.version;
   el('reward').textContent=d.reward?'Job #'+d.job_id+' · '+amount(d.reward,d.coin):'';
   renderPayouts(el('outputs'),el('split'),d.payouts,d.reward,d.coin,d.wallet);
   el('auxPayouts').hidden=!d.merged;
+  el('auxWait').textContent=refreshing?'Refreshing ESF job…':'Waiting for a verified ESF job.';
   el('auxWait').hidden=!!d.aux_reward;
   el('auxReward').textContent=d.aux_reward?'#'+n(d.aux_height)+' · '+el('payoutMode').textContent+' · '+amount(d.aux_reward,'ESF'):'';
   renderPayouts(el('auxOutputs'),el('auxSplit'),d.aux_payouts||[],d.aux_reward,'ESF');

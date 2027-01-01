@@ -17,9 +17,9 @@
 
 FalconLink-Gateway connects **BLAKE2b** miners on **XBT, XBTC and ESF**, **SHA3-256T** miners on **FJAR** and **BC3Hash** miners on **BC3** to CodeFalcon Pool. Your node chooses transactions. FalconLink-Gateway adds the pool’s payout instructions, checks the candidate with your node and sends work to miners on your LAN. Your ASIC talks to the gateway, not to the public pool port.
 
-![FalconLink-Gateway v0.16.3 showing the Miners table, BC3 difficulty and block payouts](docs/dashboard-v0.16.3.png)
+![FalconLink-Gateway v0.16.4 refreshing an XBT + ESF merged job](docs/dashboard-v0.16.4.png)
 
-*FalconLink-Gateway v0.16.3 · The Miners table shows each worker’s hashrate, difficulty and share counts. The You badge identifies your payout. Example session only, not a payment.*
+*FalconLink-Gateway v0.16.4 · Refreshing job means the next ESF template is ready and the primary job is being updated. ESF payouts reappear when the commitments match. Example session only, not a payment.*
 <details><summary>Settings · BitcoinIII and automatic port selection</summary>
 
 ![FalconLink-Gateway v0.16.3 settings showing initial and minimum difficulty](docs/settings-v0.16.3.png)

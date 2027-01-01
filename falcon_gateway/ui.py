@@ -25,6 +25,19 @@ from .difficulty import settings as difficulty_settings
 from .work import PROFILES, share_unit, wire_scale
 
 ROOT = Path(__file__).with_name("static")
+
+
+def merged_display(job, aux):
+    """Only show payouts committed to the current job, not a pending replacement."""
+    if not job or not job.aux:
+        return None, "primary" if job else "waiting"
+    if not aux:
+        return None, "waiting"
+    if job.aux.height == aux.height and job.aux.commitments == aux.commitments and aux.child:
+        return aux.child, "active"
+    if time.monotonic() - aux.received < 5:
+        return None, "refreshing"
+    return None, "waiting"
 ASSETS = {
     "index.html",
     "codefalcon.png",
@@ -307,7 +320,7 @@ async def dashboard(controller, port):
         g = controller.gateway
         j = g.jobs.get(g.index)
         aux = g.aux_link.current() if g.aux_link else None
-        child = aux.child if aux and j and j.aux and j.aux.height == aux.height and j.aux.commitments == aux.commitments else None
+        child, aux_state = merged_display(j, aux) if g.aux_wallet else (None, "off")
         return web.json_response(
             dict(
                 version=__version__,
@@ -316,6 +329,7 @@ async def dashboard(controller, port):
                 zmq=g.feed.stats(),
                 esf_zmq=g.esf_feed.stats(),
                 aux_local=bool(g.cfg.get("esf_node")),
+                aux_state=aux_state,
                 aux_status=g.aux_link.status if g.aux_link else None,
                 aux_height=aux.height if child else None,
                 aux_reward=child.t["coinbasevalue"] if child else None,

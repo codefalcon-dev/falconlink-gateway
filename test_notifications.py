@@ -7,7 +7,25 @@ import zmq
 import zmq.asyncio
 
 from falcon_gateway.notifications import BlockFeed
-from falcon_gateway.ui import node_settings
+from falcon_gateway.ui import node_settings, merged_display
+from types import SimpleNamespace
+from unittest.mock import patch
+
+
+class MergeDisplayTests(unittest.TestCase):
+    @patch("falcon_gateway.ui.time.monotonic", return_value=100)
+    def test_template_handoff(self, clock):
+        old = SimpleNamespace(height=5, commitments={1: b"a"}, child=object())
+        job = SimpleNamespace(aux=old)
+        new = SimpleNamespace(height=5, commitments={1: b"b"}, received=99, child=object())
+        self.assertEqual(merged_display(job, new), (None, "refreshing"))
+        clock.return_value = 105
+        self.assertEqual(merged_display(job, new), (None, "waiting"))
+        job.aux = new
+        self.assertEqual(merged_display(job, new), (new.child, "active"))
+        self.assertEqual(merged_display(job, None), (None, "waiting"))
+        self.assertEqual(merged_display(None, new), (None, "waiting"))
+        self.assertEqual(merged_display(SimpleNamespace(aux=None), new), (None, "primary"))
 
 
 class FeedTests(unittest.IsolatedAsyncioTestCase):
