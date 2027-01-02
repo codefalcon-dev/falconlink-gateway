@@ -134,7 +134,7 @@ async function refresh(){
   el('restartKey').required=!!d.locked;
   const profile=d.miner_info?.profiles[d.coin.toLowerCase()];
   el('profileNote').hidden=!profile;
-  if(profile)el('profileNote').textContent=profile.name+' · '+profile.algorithm+' · SV1. Choose TIDES, SOLO or Surge in Settings.';
+  if(profile)el('profileNote').textContent=profile.name+' · '+profile.algorithm+' · SV1. Choose SOLO, TIDES or SURGE in Settings.';
   const local=d.miner_host.startsWith('127.');
   el('scope').textContent=!d.listening?'Not listening':local?'Listening · Local only':'● Listening · LAN';
   el('scope').className=d.listening&&!local?'up':'';
@@ -145,7 +145,7 @@ async function refresh(){
   el('linkstate').textContent=d.connected?'● Connected':'Not connected';
   el('linkstate').className=d.connected?'up':'';
   el('upstream').textContent=d.upstream;
-  el('payoutMode').textContent=({solo:'SOLO',surge:'Surge',tides:'TIDES'})[d.payout_mode]||'Unknown';
+  el('payoutMode').textContent=({solo:'SOLO',surge:'SURGE',tides:'TIDES'})[d.payout_mode]||'Unknown';
   el('tag').textContent=d.tag||'—';
   const active=d.merged && d.connected && d.online && d.aux_height;
   const refreshing=d.merged && d.connected && d.online && d.aux_state==='refreshing';

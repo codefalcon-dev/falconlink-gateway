@@ -18,7 +18,7 @@ def catalog():
             "initial_difficulty": initial, "minimum_difficulty": minimum,
             "pool_difficulty_unit": 1 / wire_scale(coin),
             "pool_host": POOL_PRESETS[coin]["pool_host"],
-            "gateway_outbound_tcp": {"tides": POOL_PRESETS[coin]["pool_port"], "surge": SURGE_PORTS[coin], "solo": SOLO_PORTS[coin]},
+            "gateway_outbound_tcp": {"solo": SOLO_PORTS[coin], "tides": POOL_PRESETS[coin]["pool_port"], "surge": SURGE_PORTS[coin]},
             "node": "BitcoinIII Core" if coin == "bc3" else "FJARCODE Core",
             "requires_native_bc3hash": coin == "bc3",
         }

@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "gateway_version": "0.19.0",
+  "gateway_version": "0.19.1",
   "profiles": {
     "fjar": {
       "name": "FJARCODE",
@@ -13,9 +13,9 @@
       "pool_difficulty_unit": 1.0,
       "pool_host": "falconlink.codefalcon.dev",
       "gateway_outbound_tcp": {
+        "solo": 28936,
         "tides": 28916,
-        "surge": 28926,
-        "solo": 28936
+        "surge": 28926
       },
       "node": "FJARCODE Core",
       "requires_native_bc3hash": false
@@ -31,9 +31,9 @@
       "pool_difficulty_unit": 0.0001,
       "pool_host": "falconlink.codefalcon.dev",
       "gateway_outbound_tcp": {
+        "solo": 28939,
         "tides": 28919,
-        "surge": 28929,
-        "solo": 28939
+        "surge": 28929
       },
       "node": "BitcoinIII Core",
       "requires_native_bc3hash": true
