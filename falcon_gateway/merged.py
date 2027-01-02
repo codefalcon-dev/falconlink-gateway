@@ -124,6 +124,10 @@ class Link:
                 await asyncio.sleep(2)
                 continue
             ticket, expected, outputs = local_esf.read_assignment(reply, t["coinbasevalue"])
+            if self.gateway.payout_mode == "solo":
+                value = t["coinbasevalue"]
+                check(len(outputs) == 1 and outputs[0][0] == value - value // 100)
+                check(local_esf.payout_address(outputs[0][1].hex()) == self.wallet)
             base = local_esf.child(t, (fee, pool, label, floor), outputs, ticket)
             self.status = "Validating ESF template"
             check(local_esf.variant(base, floor)[0] == expected)
@@ -166,15 +170,20 @@ class Link:
                     hello = await channel.connect(bytes.fromhex(self.endpoint["pool_pubkey"]))
                     check(hello.startswith("FalconLink/1 esf ") and "aux2" in hello.split()[2:])
                     surge = self.gateway.payout_mode == "surge"
+                    solo = self.gateway.payout_mode == "solo"
                     caps = hello.split()[2:]
+                    check(("solo1" in caps) == solo)
+                    check(not solo or ("auxsolo1" in caps and "auxreplay1" in caps))
                     check(("surge1" in caps) == surge)
                     check(not surge or "auxsurge1" in caps)
                     cmd, config = await channel.receive()
                     check(cmd == 5 and parse_config(config)[3] <= self.gateway.settings[3])
-                    await channel.send((b"m" if surge else b"\x69") + counted(self.gateway.coin.encode("ascii"))
+                    await channel.send((b"s" if solo else b"m" if surge else b"\x69") + counted(self.gateway.coin.encode("ascii"))
                                        + counted(self.wallet.encode("ascii"))
                                        + self.gateway.miner_tag.encode("ascii"))
-                    if surge:
+                    if solo:
+                        check(await channel.receive() == (5, b"tAUX-SOLO"))
+                    elif surge:
                         check(await channel.receive() == (5, b"nAUX-SURGE"))
                 self.assignments = asyncio.Queue(1)
                 self.queue = asyncio.Queue(256)

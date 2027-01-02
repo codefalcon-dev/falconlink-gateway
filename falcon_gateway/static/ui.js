@@ -134,7 +134,7 @@ async function refresh(){
   el('restartKey').required=!!d.locked;
   const profile=d.miner_info?.profiles[d.coin.toLowerCase()];
   el('profileNote').hidden=!profile;
-  if(profile)el('profileNote').textContent=profile.name+' · '+profile.algorithm+' · SV1. Choose TIDES or Surge in Settings.';
+  if(profile)el('profileNote').textContent=profile.name+' · '+profile.algorithm+' · SV1. Choose TIDES, SOLO or Surge in Settings.';
   const local=d.miner_host.startsWith('127.');
   el('scope').textContent=!d.listening?'Not listening':local?'Listening · Local only':'● Listening · LAN';
   el('scope').className=d.listening&&!local?'up':'';
@@ -145,7 +145,7 @@ async function refresh(){
   el('linkstate').textContent=d.connected?'● Connected':'Not connected';
   el('linkstate').className=d.connected?'up':'';
   el('upstream').textContent=d.upstream;
-  el('payoutMode').textContent=d.payout_mode==='surge'?'Surge':'TIDES';
+  el('payoutMode').textContent=({solo:'SOLO',surge:'Surge',tides:'TIDES'})[d.payout_mode]||'Unknown';
   el('tag').textContent=d.tag||'—';
   const active=d.merged && d.connected && d.online && d.aux_height;
   const refreshing=d.merged && d.connected && d.online && d.aux_state==='refreshing';
@@ -233,12 +233,14 @@ el('auxEnabled').onchange=()=>{showAux();selectPayout()};
 function selectPayout(){
  const coin=fields.coin.value,preset=original.presets[coin];
  if(!preset)return;
- const surge=original.surge_ports[coin];
- if(fields.pool_pubkey.value===preset.pool_pubkey&&[preset.pool_port,surge].includes(Number(fields.pool_port.value))){
-  fields.pool_port.value=fields.payout_mode.value==='surge'?surge:preset.pool_port;
+ const mode=fields.payout_mode.value;
+ const port=id=>({solo:original.solo_ports[id],surge:original.surge_ports[id],tides:original.presets[id].pool_port})[mode];
+ if(fields.pool_pubkey.value===preset.pool_pubkey&&[preset.pool_port,original.surge_ports[coin],original.solo_ports[coin]].includes(Number(fields.pool_port.value))){
+  fields.pool_port.value=port(coin);
  }
  el('payoutHint').textContent='Pool port: '+fields.pool_port.value+
-  (['xbt','xbtc'].includes(coin)&&el('auxEnabled').checked?' · ESF: '+(fields.payout_mode.value==='surge'?original.surge_ports.esf:original.presets.esf.pool_port):'');
+  (['xbt','xbtc'].includes(coin)&&el('auxEnabled').checked?' · ESF: '+port('esf'):'')+
+  (mode==='solo'?' · 99% to the finder, 1% pool fee. No shared payouts.':'');
 }
 form.addEventListener('change',e=>{
  if(e.target.name==='payout_mode')selectPayout();

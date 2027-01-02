@@ -104,13 +104,17 @@ POOL_PRESETS = {
 SURGE_PORTS = {"xbt": 28925, "fjar": 28926, "xbtc": 28927, "esf": 28928, "bc3": 28929}
 
 
+SOLO_PORTS = {coin: port + 10 for coin, port in SURGE_PORTS.items()}
+
+
 def payout_endpoint(coin, mode, link):
+    check(mode in ("tides", "surge", "solo"))
     # Upgrade known presets only, leaving private servers and custom keys intact.
     preset = POOL_PRESETS.get(coin)
     if preset and link.get("pool_pubkey") == preset["pool_pubkey"] and link.get("pool_port") in (
-        preset["pool_port"], SURGE_PORTS[coin]
+        preset["pool_port"], SURGE_PORTS[coin], SOLO_PORTS[coin]
     ):
-        return dict(link, pool_port=SURGE_PORTS[coin] if mode == "surge" else preset["pool_port"])
+        return dict(link, pool_port={"tides": preset["pool_port"], "surge": SURGE_PORTS[coin], "solo": SOLO_PORTS[coin]}[mode])
     return link
 
 
@@ -146,6 +150,7 @@ def safe_config(cfg):
         profiles=PROFILES,
         presets=POOL_PRESETS,
         surge_ports=SURGE_PORTS,
+        solo_ports=SOLO_PORTS,
         locked=bool(cfg.get("settings_lock")),
         difficulty=difficulty_settings(cfg["mining"].get("coin", "xbt"), cfg["stratum"])[0],
         minimum_difficulty=difficulty_settings(cfg["mining"].get("coin", "xbt"), cfg["stratum"])[1],
@@ -227,7 +232,7 @@ def updated(old, fields):
     miner_tag = fields.get("miner_tag", "FalconLink").strip()
     check(re.fullmatch(r"[ -~]{0,32}", miner_tag))
     mode = fields.get("payout_mode", cfg.get("mining", {}).get("payout_mode", "tides"))
-    check(mode in ("tides", "surge"))
+    check(mode in ("tides", "surge", "solo"))
     cfg["falconlink"] = payout_endpoint(coin, mode, cfg["falconlink"])
     cfg["mining"] = {
         "payout_mode": mode,

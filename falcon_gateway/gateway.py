@@ -24,7 +24,7 @@ from . import __version__, merged
 from .difficulty import fixed_request, settings, threshold, MAXIMUM
 from .notifications import BlockFeed
 from .outbox import Outbox, drain
-from .ui import SURGE_PORTS, payout_endpoint, POOL_PRESETS, LEGACY_XBT_MERGED, dashboard, save
+from .ui import SOLO_PORTS, SURGE_PORTS, payout_endpoint, POOL_PRESETS, LEGACY_XBT_MERGED, dashboard, save
 from .wire import Channel, check
 from .work import (
     CHECKPOINTS,
@@ -138,7 +138,7 @@ def merged_enabled(coin, pool):
 def reports_enabled(coin, pool):
     preset = POOL_PRESETS.get(coin)
     if not preset or pool.get("pool_pubkey") != preset["pool_pubkey"] or pool.get("pool_port") not in (
-        preset["pool_port"], SURGE_PORTS[coin]
+        preset["pool_port"], SURGE_PORTS[coin], SOLO_PORTS[coin]
     ):
         return False
     host = pool.get("pool_host")
@@ -180,7 +180,8 @@ class Gateway:
             config = dict(config, falconlink={**link, **{k: POOL_PRESETS["xbt"][k] for k in keys}})
         self.blake = PROFILES[self.coin] == "BLAKE2b"
         self.payout_mode = config["mining"].get("payout_mode", "tides")
-        check(self.payout_mode in ("tides", "surge"))
+        check(self.payout_mode in ("tides", "surge", "solo"))
+        self.solo_script = None
         if "falconlink" in config:
             config = dict(config, falconlink=payout_endpoint(self.coin, self.payout_mode, config["falconlink"]))
         self.cfg = config
@@ -337,6 +338,8 @@ class Gateway:
                 await asyncio.sleep(0.5)
                 continue
             allocation = split(reply, value)
+            if self.payout_mode == "solo":
+                check(allocation[1] == [(value - value // 100, self.solo_script)])
             ticket = reply[13 + int.from_bytes(reply[9:13], "little"):] if self.recovery else b""
             check(not self.recovery or len(ticket) >= 64)
             index = (self.index + 1) % 255
@@ -708,12 +711,19 @@ class Gateway:
                 config = parse_config(data)
                 self.native = motd.startswith("FalconLink/1 ")
                 self.recovery = bool(self.outbox and self.native and "replay1" in motd.split()[2:])
-                if self.payout_mode == "surge":
+                caps = motd.split()[2:]
+                if self.payout_mode == "solo":
+                    check(self.recovery and motd.split()[1] == self.coin and "solo1" in caps and "surge1" not in caps)
+                    await self.channel.send(b"q" + self.wallet.encode("ascii"))
+                    check(await self.channel.receive() == (5, b"rSOLO"))
+                elif self.payout_mode == "surge":
+                    check("solo1" not in caps)
                     # Never silently submit work to another payout plan.
                     check(self.recovery and motd.split()[1] == self.coin and "surge1" in motd.split()[2:])
                     await self.channel.send(b"k" + self.wallet.encode("ascii"))
                     check(await self.channel.receive() == (5, b"lSURGE"))
                 elif self.native:
+                    check("solo1" not in caps and "surge1" not in caps)
                     check(motd.split()[1] == self.coin)
                     await self.channel.send((b"\x62" if self.recovery else b"\x60") + self.wallet.encode("ascii"))
                 else:
@@ -766,6 +776,9 @@ class Gateway:
             check(await self.call("getblockhash", 800000) == CHECKPOINTS[self.coin])
         account = await self.call("validateaddress", self.wallet)
         check(account["isvalid"])
+        if self.payout_mode == "solo":
+            self.solo_script = bytes.fromhex(account["scriptPubKey"])
+            check(self.solo_script)
         local = self.cfg["stratum"]
         try:
             server = await asyncio.start_server(

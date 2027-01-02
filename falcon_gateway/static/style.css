@@ -129,6 +129,8 @@ footer{margin-top:16px}
 .choices{display:flex;gap:7px}
 .choices label{position:relative;flex:1;--choice:#51f5ff}
 .choices label[data-coin]{--choice:var(--coin)}
+.choices .solo{--choice:#39e5b5}
+.choices[aria-label="Primary payout"] span{height:100%;white-space:normal;text-align:center;line-height:1.35}
 .choices .surge{--choice:#ffc66c}
 .choices input{position:absolute;opacity:0;inset:0;cursor:pointer;margin:0;height:100%}
 .choices span{display:flex;align-items:center;justify-content:center;border-radius:6px;padding:10px 2px;background:#081722;border:1px solid #2d4b5d;color:#b9cfde;font-size:13px}

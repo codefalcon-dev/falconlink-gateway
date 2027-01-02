@@ -17,30 +17,32 @@
 
 FalconLink-Gateway connects **BLAKE2b** miners on **XBT, XBTC and ESF**, **SHA3-256T** miners on **FJAR** and **BC3Hash** miners on **BC3** to CodeFalcon Pool. Your node chooses transactions. FalconLink-Gateway adds the pool’s payout instructions, checks the candidate with your node and sends work to miners on your LAN. Your ASIC talks to the gateway, not to the public pool port.
 
-![FalconLink-Gateway v0.18.0 showing the public IP above the local Stratum URL](docs/dashboard-v0.18.0.png)
+![FalconLink-Gateway v0.19.0 showing FalconLink SOLO with merged ESF payouts](docs/dashboard-v0.19.0.png)
 
-*FalconLink-Gateway v0.18.0 · Miner setup shows the gateway’s public IP above the Stratum URL. The screenshot uses documentation-only addresses. Node versions appear below the selected chain. The footer shows the gateway version, not the node version. Simulated XBT + ESF session, not a payment.*
+*FalconLink-Gateway v0.19.0 · SOLO pays the finder directly on each chain. The payout mode appears beside the chain name. The screenshot uses documentation-only addresses. Node versions appear below the selected chain. The footer shows the gateway version, not the node version. Simulated XBT + ESF session, not a payment.*
 
 The dashboard reads each configured node’s software identifier from `getnetworkinfo` in the background. It refreshes every five minutes and retries unavailable nodes after one minute. This read is optional: a restricted RPC account can keep mining without it. **Block version** under the current job is a header field, not a software release.
 <details><summary>Settings · BitcoinIII and automatic port selection</summary>
 
-![FalconLink-Gateway v0.16.3 settings showing initial and minimum difficulty](docs/settings-v0.16.3.png)
+![FalconLink-Gateway v0.19.0 settings showing SOLO and merged mining](docs/settings-v0.19.0.png)
 
-FalconLink-Gateway v0.16.3 · BC3Hash with initial difficulty 0.0008 and minimum 0.0001. Example settings only.
+FalconLink-Gateway v0.19.0 · XBT with SOLO selected and ESF merged mining. Example settings only.
 </details>
 
 
 ## Decentralized mining · Choose your payout
 
-Your node selects transactions. The gateway builds the block and the pool verifies work and calculates payouts. In **Settings → Primary payout**, choose **TIDES** (default, rolling 8 × difficulty) or **Surge** for XBT, XBTC, ESF, FJAR or BC3. The gateway selects the dedicated TCP port automatically and keeps the same public key.
+Your node selects transactions. The gateway builds the block and the pool verifies work and calculates payouts. In **Settings → Primary payout**, choose **TIDES** (default, rolling 8 × difficulty), **SOLO** or **Surge** for XBT, XBTC, ESF, FJAR or BC3. The gateway selects the dedicated TCP port automatically and keeps the same public key.
 
-| Primary | FalconLink TIDES | FalconLink Surge |
-| --- | ---: | ---: |
-| FJAR | 28916 | 28926 |
-| BC3 | 28919 | 28929 |
-| XBT | 28915 | 28925 |
-| XBTC | 28917 | 28927 |
-| ESF | 28918 | 28928 |
+| Primary | FalconLink TIDES | FalconLink Surge | FalconLink SOLO |
+| --- | ---: | ---: | ---: |
+| FJAR | 28916 | 28926 | 28936 |
+| BC3 | 28919 | 28929 | 28939 |
+| XBT | 28915 | 28925 | 28935 |
+| XBTC | 28917 | 28927 | 28937 |
+| ESF | 28918 | 28928 | 28938 |
+
+**SOLO requires FalconLink-Gateway v0.19.0 or newer.** The finder receives the entire block value including transaction fees, less the 1% pool fee rounded down to the smallest unit. No shared window, reserve or round is used. SOLO on XBT or XBTC with merged ESF selects SOLO for ESF as well. Each chain pays its own finder address only if it finds a block. These listeners are separate from Stratum SOLO. Both connections require explicit confirmation; unavailable ESF work does not change the primary payout plan.
 
 Use v0.12.0 or newer for merged Surge. A saved v0.10.0 Surge preset moves to the matching port on startup. Your ASIC still connects to the same local miner port. Surge requires explicit pool confirmation; the gateway will not fall back to TIDES.
 
@@ -91,12 +93,12 @@ Under **Settings**, enter the node’s **ZMQ hashblock port**. The gateway uses 
 
 ## GPU miner integration · BitcoinIII and FJARCODE
 
-Choose **BC3** or **FJAR** in Settings. Use a synced mainnet node for that coin, your own receive address and **TIDES** or **Surge**. Connect an SV1 miner to **your gateway** at `stratum+tcp://GATEWAY_LAN_IP:3333`, not the encrypted pool port. Use the configured payout address followed by `.worker01` and password `x`. Neither coin supports ESF merged mining or legacy DATUM here.
+Choose **BC3** or **FJAR** in Settings. Use a synced mainnet node for that coin, your own receive address and **TIDES**, **SOLO** or **Surge**. Connect an SV1 miner to **your gateway** at `stratum+tcp://GATEWAY_LAN_IP:3333`, not the encrypted pool port. Use the configured payout address followed by `.worker01` and password `x`. Neither coin supports ESF merged mining or legacy DATUM here.
 
-| Coin | Miner algorithm | Local initial / min | Gateway → TIDES / Surge |
+| Coin | Miner algorithm | Local initial / min | Gateway → TIDES / Surge / SOLO |
 | --- | --- | --- | --- |
-| BitcoinIII (BC3) | `bc3hash` | 0.0008 / 0.0001 | 28919 / 28929 |
-| FJARCODE (FJAR) | `sha3-256t` | 1 / 0.0001 | 28916 / 28926 |
+| BitcoinIII (BC3) | `bc3hash` | 0.0008 / 0.0001 | 28919 / 28929 / 28939 |
+| FJARCODE (FJAR) | `sha3-256t` | 1 / 0.0001 | 28916 / 28926 / 28936 |
 
 **Read-only discovery:** [miner-profiles.json](docs/miner-profiles.json) describes both profiles. A running gateway exposes the same schema plus `active` at `GET http://127.0.0.1:7152/miner.json` (use your dashboard port), also under `miner_info` in /stats.json. Use the active miner port and verify the ticker, algorithm and readiness before connecting. Miner discovery omits wallet and RPC credentials. Keep the dashboard private. This is an integration interface, not automatic configuration of any miner.
 
@@ -141,7 +143,7 @@ Upgrading from 0.8.x? Until you enter ESF RPC settings, your primary chain conti
 4. Leave your ASIC on the gateway with its primary-chain username. Check **Pool link** for the local ESF height and accepted shares.
 
 The ESF node needs `getblockhash`, `getbestblockhash`, `getblocktemplate` (including proposal mode) and `submitblock`.
-With `aux2`, your node selects the ESF transactions. The gateway sends the template to the pool for independent validation and the selected payout split. Both sides reconstruct the child and compare commitments before mining. Both submit winning blocks independently. The gateway never falls back to a pool-selected ESF template. Allow outbound TCP for your primary mode (table above), plus 28918 for ESF TIDES or 28928 for ESF Surge. If the ESF server does not confirm Surge, primary mining continues without ESF.
+With `aux2`, your node selects the ESF transactions. The gateway sends the template to the pool for independent validation and the selected payout split. Both sides reconstruct the child and compare commitments before mining. Both submit winning blocks independently. The gateway never falls back to a pool-selected ESF template. Allow outbound TCP for your primary mode (table above), plus 28918 for ESF TIDES, 28928 for ESF Surge or 28938 for ESF SOLO. If the ESF server does not confirm the requested plan, primary mining continues without ESF.
 
 Standard DATUM and FalconLink share the XBT port and key. DATUM uses the same rolling window as FalconLink TIDES.
 Enabling ESF does not change the primary port or split the primary rewards.
@@ -194,8 +196,8 @@ There is no password by default. Set one under **Settings → Settings access** 
 | Browser → gateway | 7152 | Loopback only |
 | ASIC → gateway | 3333 | Trusted LAN only |
 | Gateway → node | Your RPC port | Private network only |
-| Gateway → BC3 · TIDES / Surge | 28919 / 28929 | Outbound, encrypted |
-| Gateway → FJAR · TIDES / Surge | 28916 / 28926 | Outbound, encrypted |
+| Gateway → BC3 · TIDES / Surge | 28919 / 28929 / 28939 | Outbound, encrypted |
+| Gateway → FJAR · TIDES / Surge | 28916 / 28926 / 28936 | Outbound, encrypted |
 | Gateway → XBT / XBTC / ESF · TIDES | 28915 / 28917 / 28918 | Outbound, encrypted |
 | Gateway → XBT / XBTC / ESF · Surge | 28925 / 28927 / 28928 | Outbound, encrypted |
 
