@@ -153,6 +153,22 @@ def reports_enabled(coin, pool):
     ))
 
 
+def node_software(info):
+    """Only display product/version pairs, not custom agent comments or RPC metadata."""
+    agent = info.get("subversion") if isinstance(info, dict) else None
+    if not isinstance(agent, str):
+        return None
+    parts = []
+    for component in agent.strip("/").split("/"):
+        product = component.partition("(")[0]
+        if not re.fullmatch(r"[A-Za-z0-9._+-]{1,32}:[0-9][A-Za-z0-9._+-]{0,39}", product):
+            break
+        parts.append(product.replace(":", " "))
+        if len(parts) == 4:
+            break
+    return " · ".join(parts) or None
+
+
 class Gateway:
     def __init__(self, config):
         self.coin = config["mining"].get("coin", "xbt").lower()
@@ -171,6 +187,7 @@ class Gateway:
         self.miner_tag = config["mining"].get("miner_tag", "FalconLink")
         check(re.fullmatch(r"[ -~]{0,32}", self.miner_tag))
         self.aux_wallet = config["mining"].get("esf_address", "")
+        self.node_versions = {}
         self.aux_link = None
         if self.aux_wallet:
             check(merged_enabled(self.coin, config["falconlink"]))
@@ -251,6 +268,16 @@ class Gateway:
 
     async def call(self, *args):
         return await asyncio.to_thread(self.rpc, *args)
+
+    async def watch_node_version(self, section):
+        while True:
+            try:
+                info = await asyncio.to_thread(self.rpc, "getnetworkinfo", section=section)
+                version = node_software(info)
+            except Exception:  # Optional metadata must never cancel the mining task group.
+                version = None
+            self.node_versions[section] = version
+            await asyncio.sleep(300 if version else 60)
 
     async def read_pool(self):
         while True:
@@ -755,6 +782,9 @@ class Gateway:
         logger.info("Stratum listening on %s:%s", *server.sockets[0].getsockname()[:2])
         async with server, asyncio.TaskGroup() as background:
             background.create_task(self.feed.run())
+            background.create_task(self.watch_node_version("bitcoind"))
+            if self.aux_wallet and self.cfg.get("esf_node"):
+                background.create_task(self.watch_node_version("esf_node"))
             if self.aux_wallet:
                 background.create_task(self.esf_feed.run())
             if self.outbox:

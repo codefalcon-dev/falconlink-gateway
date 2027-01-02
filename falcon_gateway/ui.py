@@ -324,6 +324,8 @@ async def dashboard(controller, port):
         return web.json_response(
             dict(
                 version=__version__,
+                node_version=g.node_versions.get("bitcoind"),
+                aux_node_version=g.node_versions.get("esf_node"),
                 miner_info=discovery(g),
                 merged=bool(g.aux_wallet),
                 zmq=g.feed.stats(),

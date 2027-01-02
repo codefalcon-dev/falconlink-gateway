@@ -23,6 +23,29 @@ CONFIG = (b"\0\x14" + bytes(20), bytes(4), b"/pool.codefalcon.dev/", 14)
 
 
 class GatewayTests(unittest.IsolatedAsyncioTestCase):
+    def test_node_software(self):
+        from falcon_gateway.gateway import node_software
+        for agent, expected in [
+            ("/Satoshi:29.5.1/Knots:20260508/Plumb:18/", "Satoshi 29.5.1 · Knots 20260508 · Plumb 18"),
+            ("/Satoshi:29.4.1/Knots:3-xbtc/", "Satoshi 29.4.1 · Knots 3-xbtc"),
+            ("/FJARCODE:30.0.5(private comment)/", "FJARCODE 30.0.5"),
+            ("/BitcoinIII:31.1.4/", "BitcoinIII 31.1.4"),
+            ("<invalid>", None), (None, None),
+        ]:
+            self.assertEqual(node_software({"subversion": agent}), expected)
+
+    async def test_node_version_failure_does_not_stop_mining(self):
+        g = Gateway(dict(mining=dict(coin="xbt", pool_address="example")))
+        with patch.object(g, "rpc", side_effect=[{"subversion": "/Example:1.2/"}, ValueError()]) as rpc:
+            with patch("falcon_gateway.gateway.asyncio.sleep", side_effect=asyncio.CancelledError) as sleep:
+                for expected, delay in [("Example 1.2", 300), (None, 60)]:
+                    with self.assertRaises(asyncio.CancelledError):
+                        await g.watch_node_version("esf_node")
+                    self.assertEqual(g.node_versions["esf_node"], expected)
+                    sleep.assert_awaited_with(delay)
+                rpc.assert_called_with("getnetworkinfo", section="esf_node")
+                self.assertNotIn("bitcoind", g.node_versions)
+
     async def test_drs_only_at_hello_extension_boundary(self):
         from nacl.public import SealedBox
         from unittest.mock import AsyncMock

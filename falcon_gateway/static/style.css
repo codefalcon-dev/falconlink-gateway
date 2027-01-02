@@ -146,3 +146,10 @@ footer{margin-top:16px}
 .clipboard-source{position:fixed;left:0;top:0;opacity:0;pointer-events:none;font-size:16px}
 #copyStatus:not(:empty){position:fixed;bottom:24px;left:50%;transform:translateX(-50%);z-index:20;padding:10px 16px;background:#0a202b;border:1px solid #4cf2ba;border-radius:6px;color:#4cf2ba;white-space:nowrap;pointer-events:none}
 .own-wallet{display:inline-block;margin-left:7px;vertical-align:middle;color:#4cf2ba;background:#10302d;border:1px solid #257263;border-radius:4px;padding:2px 6px;font:700 11px/1.2 monospace}
+
+.nodeVersions{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:11px;font:600 12px/1.5 monospace;color:#e4f4ff}
+.nodeVersions>span:not([hidden]){display:flex;align-items:baseline;gap:8px;min-width:0;background:#05121ddb;padding:4px 9px;border:1px solid #264452;border-radius:5px}
+.nodeVersions small{white-space:nowrap;font-size:10px}
+.nodeVersions span span{overflow-wrap:anywhere}
+#auxSoftware small{color:#ffd071}
+@media(max-width:600px){.nodeVersions{font-size:11px;gap:5px}.nodeVersions>span:not([hidden]){padding:4px 7px}}

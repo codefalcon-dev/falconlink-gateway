@@ -85,7 +85,7 @@ function diagnostics(d){
  rows('jobStats',j?[['Height',n(d.height)],['Block value',amount(d.reward,d.coin)],['Difficulty',n(j.difficulty)],
   ['Transactions',n(j.transactions)],['Transaction size',n(j.size)+' B'],['Weight',n(j.weight)],['SigOps',n(j.sigops)],
   ['Verified',new Date(j.created*1000).toLocaleString('en-GB',{hour12:false}).replaceAll('/', '-' )]]:[]);
- rows('headerStats',j?[['Previous block',j.previous],['Target',j.target],['Witness',j.witness],['Version','0x'+j.version.toString(16)+' · '+j.version],
+ rows('headerStats',j?[['Previous block',j.previous],['Target',j.target],['Witness',j.witness],['Block version','0x'+j.version.toString(16)+' · '+j.version],
   ['Bits',j.bits],['Time / min',j.time+' / '+(j.minimum??'—')],['Limits','Size '+n(j.limits[0])+' · Weight '+n(j.limits[1])+' · SigOps '+n(j.limits[2])]]:[]);
 }
 let initial=true;
@@ -166,6 +166,9 @@ async function refresh(){
   }));
   document.body.dataset.coin=d.coin;
   el('chain').textContent=d.chain;
+  el('nodeVersion').textContent=d.node_version||'Unavailable';
+  el('auxSoftware').hidden=!(d.merged&&d.aux_local);
+  el('auxNodeVersion').textContent=d.aux_node_version||'Unavailable';
   el('primarySymbol').textContent=d.coin;
   el('plan').textContent=el('payoutMode').textContent;
   el('mergeStats').hidden=!(active||refreshing);
@@ -185,6 +188,8 @@ async function refresh(){
   initial=false;
  }catch{
   showFeed('zmqState');showFeed('esfZmqState');
+  el('nodeVersion').textContent='Unavailable';
+  el('auxSoftware').hidden=true;
   el('auxPayouts').hidden=true;
   el('mergeStatus').textContent='Unknown';
   el('mergeStats').hidden=true;
