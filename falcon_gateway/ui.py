@@ -16,7 +16,7 @@ import time
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from aiohttp import web
+from aiohttp import ClientError, ClientSession, ClientTimeout, web
 
 from . import __version__
 from .miner_info import discovery
@@ -293,6 +293,30 @@ def job_info(j, coin):
     }
 
 
+def public_address(value):
+    try:
+        address = ipaddress.ip_address(value.strip())
+    except ValueError:
+        return None
+    if not address.is_global or address.is_multicast or "%" in value:
+        return None
+    return str(address)
+
+
+async def lookup_public_ip():
+    async with ClientSession(timeout=ClientTimeout(total=4)) as session:
+        for url in ("https://api.ipify.org", "https://api6.ipify.org"):
+            try:
+                async with session.get(url, allow_redirects=False) as response:
+                    if response.status == 200:
+                        address = public_address((await response.content.readline()).decode("ascii"))
+                        if address:
+                            return address
+            except (ClientError, OSError, ValueError, asyncio.TimeoutError):
+                continue
+    return None
+
+
 async def dashboard(controller, port):
     @web.middleware
     async def local(request, handler):
@@ -316,6 +340,23 @@ async def dashboard(controller, port):
 
     app = web.Application(middlewares=[local], client_max_size=8192)
 
+    # Only a dashboard visit initiates an outbound lookup, not monitoring polls.
+    public_ip = None
+    expires = 0.0
+    lookup = None
+
+    async def refresh_ip():
+        nonlocal public_ip, expires
+        public_ip = await lookup_public_ip()
+        expires = time.monotonic() + (600 if public_ip else 60)
+
+    async def cleanup_ip(app):
+        if lookup is not None:
+            lookup.cancel()
+            await asyncio.gather(lookup, return_exceptions=True)
+
+    app.on_cleanup.append(cleanup_ip)
+
     async def stats(request):
         g = controller.gateway
         j = g.jobs.get(g.index)
@@ -324,6 +365,8 @@ async def dashboard(controller, port):
         return web.json_response(
             dict(
                 version=__version__,
+                public_ip=public_ip,
+                checking_ip=lookup is not None and not lookup.done(),
                 node_version=g.node_versions.get("bitcoind"),
                 aux_node_version=g.node_versions.get("esf_node"),
                 miner_info=discovery(g),
@@ -419,9 +462,13 @@ async def dashboard(controller, port):
         return web.json_response({"ok": True})
 
     async def asset(request):
+        nonlocal lookup, public_ip
         name = request.path[1:] or "index.html"
         if name not in ASSETS:
             raise web.HTTPNotFound()
+        if name == "index.html" and time.monotonic() >= expires and (lookup is None or lookup.done()):
+            public_ip = None
+            lookup = asyncio.create_task(refresh_ip())
         return web.FileResponse(ROOT / name)
 
     async def miner_info(request):

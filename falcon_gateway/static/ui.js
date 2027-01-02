@@ -115,10 +115,18 @@ function showFeed(id,feed){
   (feed.connected?'● Connected':'Connecting · RPC fallback')+' :'+feed.port+last;
  out.title=feed?.connected&&!feed.last?'ZMQ handshake complete. Waiting for first hashblock.':'';
 }
+function showPublicIp(address,checking=false){
+ const button=el('publicIp'),status=el('ipStatus');
+ button.hidden=!address;
+ button.textContent=address||'';
+ status.hidden=!!address;
+ status.textContent=checking?'Checking…':'Unavailable';
+}
 async function refresh(){
  try{
   const d=await (await fetch('/stats.json',{signal:AbortSignal.timeout(2500)})).json();
   diagnostics(d);
+  showPublicIp(d.public_ip,d.checking_ip);
   showFeed('zmqState',d.zmq);
   showFeed('esfZmqState',d.esf_zmq);
   el('auxFeed').hidden=!d.merged;
@@ -187,6 +195,7 @@ async function refresh(){
   if(initial&&d.status==='Open settings')await settings();
   initial=false;
  }catch{
+  showPublicIp(null);
   showFeed('zmqState');showFeed('esfZmqState');
   el('nodeVersion').textContent='Unavailable';
   el('auxSoftware').hidden=true;

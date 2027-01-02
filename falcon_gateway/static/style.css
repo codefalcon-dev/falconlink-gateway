@@ -153,3 +153,8 @@ footer{margin-top:16px}
 .nodeVersions span span{overflow-wrap:anywhere}
 #auxSoftware small{color:#ffd071}
 @media(max-width:600px){.nodeVersions{font-size:11px;gap:5px}.nodeVersions>span:not([hidden]){padding:4px 7px}}
+@media(max-width:540px){
+ .connections>aside:first-child dl{grid-template-columns:minmax(0,1fr)}
+ .connections>aside:first-child dt{padding:9px 0 3px;font-size:12px}
+ .connections>aside:first-child dd{margin:0;padding:2px 0 10px;border-top:0}
+}

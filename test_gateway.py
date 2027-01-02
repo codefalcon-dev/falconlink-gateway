@@ -23,6 +23,13 @@ CONFIG = (b"\0\x14" + bytes(20), bytes(4), b"/pool.codefalcon.dev/", 14)
 
 
 class GatewayTests(unittest.IsolatedAsyncioTestCase):
+    def test_public_ip(self):
+        from falcon_gateway.ui import public_address
+        self.assertEqual(public_address(" 8.8.8.8\n"), "8.8.8.8")
+        self.assertEqual(public_address("2606:4700:4700::1111"), "2606:4700:4700::1111")
+        for value in ("", "127.0.0.1", "192.168.1.1", "100.64.0.1", "::1", "ff02::1", "not an IP"):
+            self.assertIsNone(public_address(value))
+
     def test_node_software(self):
         from falcon_gateway.gateway import node_software
         for agent, expected in [
